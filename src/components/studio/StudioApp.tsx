@@ -3343,7 +3343,7 @@ function BrandStudio() {
     const text = (value || "").trim();
     if (text.length < 3) return false;
     const lowered = text.toLowerCase();
-    return !/^(n\/a|none|unknown|not (defined|specified|supplied|available|stated|found)|no (prominent |obvious |clear |real |visible )?(photography|photos?|images?|imagery|image style|visual|visuals)\b)/.test(
+    return !/^(n\/a|none|unknown|tbd|not sure yet|not (defined|specified|supplied|available|stated|found)|no (prominent |obvious |clear |real |visible )?(photography|photos?|images?|imagery|image style|visual|visuals)\b)/.test(
       lowered,
     );
   }
@@ -3362,7 +3362,7 @@ function BrandStudio() {
       const filled = new Set<string>();
       const atStart = draft;
       const apply = (key: DraftKey, value: string) => {
-        if (!hasSubstance(value)) return;
+        if (!hasSubstance(value) || hasSubstance(atStart[key])) return;
         filled.add(key);
         setDraft((current) =>
           current[key] === atStart[key] ? { ...current, [key]: value.trim() } : current,
@@ -3401,7 +3401,9 @@ function BrandStudio() {
       for (const source of profile.sources || []) {
         void addBrandReference("website", source.title, source.url).catch(() => {});
       }
-      toast.success(`Filled ${filled.size} fields from public sources. Review and edit anything.`);
+      toast.success(
+        `Filled ${filled.size} missing fields. Your existing details were kept. Review and edit anything.`,
+      );
     } catch (error) {
       setIntakeStep(-1);
       const message = error instanceof Error ? error.message : "We could not read that website.";
@@ -3491,6 +3493,14 @@ function BrandStudio() {
           platforms: splitList(draft.platforms),
           social_links: lineList(draft.social_profiles).map((url) => ({ url })),
           brand_details: {
+            ...(researchSources.length
+              ? {
+                  source_references: researchSources
+                    .map((source) => `${source.title}: ${source.url}`)
+                    .join("\n"),
+                  research_notice: researchNotice,
+                }
+              : {}),
             mission: draft.mission,
             values: draft.values,
             taglines: draft.taglines,

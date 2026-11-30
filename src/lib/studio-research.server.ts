@@ -23,21 +23,41 @@ async function firecrawl(action: "search" | "scrape", body: Record<string, unkno
       "We couldn’t start this research within its usage allowance. No further sources were requested. You can enter your details or try again later.",
     );
   }
-  const response = await fetch(`https://connector-gateway.lovable.dev/firecrawl/v2/${action}`, {
-    method: "POST",
-    redirect: "error",
-    signal: AbortSignal.timeout(25000),
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${gatewayKey}`,
-      "X-Connection-Api-Key": key,
-    },
-    body: JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`https://connector-gateway.lovable.dev/firecrawl/v2/${action}`, {
+      method: "POST",
+      // Older Workers runtimes reject "error" before sending the request. Manual
+      // keeps credentials at this fixed gateway; all 3xx responses fail below.
+      redirect: "manual",
+      signal: AbortSignal.timeout(25000),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${gatewayKey}`,
+        "X-Connection-Api-Key": key,
+      },
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    const timedOut = error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name);
+    console.error("Studio research unavailable", {
+      code: timedOut ? "timeout" : "transport",
+      action,
+    });
+    throw new ResearchServiceError(
+      timedOut
+        ? "The research service took too long to respond. Your details are safe. Please try again or enter them yourself."
+        : "We couldn’t connect to the research service. Your details are safe. Please try later or enter them yourself.",
+    );
+  }
   if (!response.ok) {
     await response.body?.cancel();
     console.error("Studio research provider failure", { action, status: response.status });
-    if ([401, 402, 403, 429].includes(response.status) || response.status >= 500)
+    if (
+      (response.status >= 300 && response.status < 400) ||
+      [401, 402, 403, 429].includes(response.status) ||
+      response.status >= 500
+    )
       throw new ResearchServiceError(
         "The research service is temporarily unavailable. Your brand details are safe. Please try later or enter them yourself.",
       );

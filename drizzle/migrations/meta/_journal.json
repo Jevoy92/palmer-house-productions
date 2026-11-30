@@ -43,6 +43,13 @@
       "when": 1791520592993,
       "tag": "0005_customer_email_retry_wake",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796037603979,
+      "tag": "0006_distinct_pal_reservations",
+      "breakpoints": true
     }
   ]
 }

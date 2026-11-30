@@ -1,3 +1,5 @@
+import { useJanuaryCampaign } from "@/hooks/use-january-campaign";
+import { JANUARY_CAMPAIGN, studioJanuaryPrice } from "@/lib/january-campaign";
 import {
   studioCreditAllowance,
   studioCreditExamples,
@@ -34,7 +36,12 @@ const rows = [
   ["Palmer House help desk", true, true, true],
   ["Private Palmer House strategy time", false, "1 hour / month", "1 hour / week"],
   ["Project review priority", false, "Guided", "Priority"],
-  ["Preferred production pricing", false, true, true],
+  [
+    "Filming benefit",
+    "25% off 1 session / project",
+    "50% off 1 session / project",
+    "1 session included / month",
+  ],
   ["MINDYOURBIZNIZ guest request", "Every 6 months", "Every 6 months", "Every 6 months"],
 ] as const;
 
@@ -61,7 +68,7 @@ const faqs = [
   },
   {
     q: "Does membership include filming and editing?",
-    a: "The Studio and the listed strategy time are included. Filming, editing, travel, and custom production are scoped separately, with preferred production pricing on Guided and Partner.",
+    a: "Studio includes 25% off one eligible filming session per project ($337.50 instead of $450). Guided includes 50% off one session per project ($225). Partner includes one filming session each month ($450 value). Finished videos, editing, travel and custom work are separate. Filming is scheduled within a confirmed 3-, 6-, or 12-month production contract; membership alone does not book a shoot.",
   },
   {
     q: "Can I just book one consulting session?",
@@ -70,6 +77,7 @@ const faqs = [
 ];
 
 function PricingPage() {
+  const { phase } = useJanuaryCampaign();
   const [interval, setInterval] = useState<"month" | "year">("year");
   const [openFaq, setOpenFaq] = useState(0);
   const plans = Object.values(studioPlans);
@@ -136,9 +144,23 @@ function PricingPage() {
           </div>
         </div>
 
+        {phase === "active" && (
+          <p className="mx-auto mt-8 max-w-3xl text-center text-sm leading-relaxed">
+            Cyber Week: 20% off the first 3 monthly payments on a workspace’s first paid Guided or
+            Partner membership. Choose monthly billing. Open checkout by{" "}
+            {JANUARY_CAMPAIGN.deadlineLabel}; complete within 30 minutes. Existing memberships and
+            annual plans excluded.
+          </p>
+        )}
         <div className="mx-auto mt-14 grid max-w-6xl gap-4 lg:grid-cols-3">
           {plans.map((plan, index) => {
-            const displayed = interval === "year" ? Math.round(plan.annualPrice / 12) : plan.price;
+            const intro = phase === "active" && interval === "month" && index > 0;
+            const displayed =
+              interval === "year"
+                ? Math.round(plan.annualPrice / 12)
+                : intro
+                  ? studioJanuaryPrice(plan.price)
+                  : plan.price;
             const lane = PLAN_LANES[index];
             const colors = [laneVar(lane, "-soft"), laneVar(lane, "-text")];
             return (
@@ -164,6 +186,12 @@ function PricingPage() {
                   ${displayed}
                   <span className="text-sm text-muted-foreground"> / month</span>
                 </p>
+                {intro && (
+                  <p className="mt-2 text-sm font-bold">
+                    First 3 monthly payments, then ${plan.price}/month. New first paid memberships
+                    only.
+                  </p>
+                )}
                 {interval === "year" ? (
                   <p className="mt-2 text-sm font-bold text-evergreen">
                     ${plan.annualPrice.toLocaleString()} billed annually

@@ -9,7 +9,7 @@ export const HOME_FAQS = [
   },
   {
     q: "How is production priced?",
-    a: "Short-form and training packages use $450 per two-hour filming session plus $150 per finished video. Educational episodes start at $1,050 for five minutes, with $600 per additional five minutes. We confirm the final scope, tax, and travel before payment.",
+    a: "Short-form and training packages use $450 per two-hour filming session plus $150 per finished minute, with a one-minute minimum per session. Divide that runtime into the cuts you need. Filming requires a 3-, 6- or 12-month contract, saving 10%, 15% or 20% respectively. Pay 50% of each month upfront and the rest upon approval of that month’s final assets. Educational episodes start at $1,050 for five minutes, with $600 per additional five minutes. We confirm the final scope, tax, and travel before payment.",
   },
   {
     q: "Can I get help with planning without booking a shoot?",

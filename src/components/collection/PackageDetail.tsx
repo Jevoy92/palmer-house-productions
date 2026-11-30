@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check } from "lucide-react";
 import { useState } from "react";
-import { cartStore, getKitSessionCount, useCart } from "@/lib/cart-store";
+import { cartStore, getKitSessionCount, getKitCuts, useCart } from "@/lib/cart-store";
 import {
   getIncluded,
   PAL_GROUPS,
@@ -15,6 +15,9 @@ import { CollectionShell } from "./CollectionShell";
 import { PreviewMedia } from "./PreviewMedia";
 import { collectionLanes } from "./CollectionPage";
 import { Stepper, money } from "./controls";
+import { PRODUCTION_CONTRACT_NOTE } from "@/lib/production-contracts";
+import { CutMixPicker } from "./CutMixPicker";
+import { ProductionContractPicker } from "./ProductionContractPicker";
 import { packageEstimate } from "./package-estimate";
 
 export function PackageDetail({
@@ -28,12 +31,13 @@ export function PackageDetail({
   const [chosenCount, setChosenCount] = useState<number | undefined>(initialCount);
   const [chosenSessions, setChosenSessions] = useState<number | undefined>();
   const [announcement, setAnnouncement] = useState("");
-  const count = chosenCount ?? cart.counts[item.id] ?? item.editable!.defaultCount;
+  const draftCount = chosenCount ?? cart.counts[item.id] ?? item.editable!.defaultCount;
   const sessions =
     chosenSessions ??
     (cart.selected[item.id] ? getKitSessionCount(cart.counts, item.id) : item.sessions);
   const evergreen = item.lane === "evergreen";
-  const units = "Videos";
+  const count = evergreen ? draftCount : Math.max(sessions, draftCount);
+  const units = "Finished minutes";
   const estimate = packageEstimate(cart, item, { count, sessions });
   const total = estimate.total;
   const group = PAL_GROUPS.find((group) => group.id === item.lane)!;
@@ -75,11 +79,11 @@ export function PackageDetail({
         <div className="pc-detail-dock" data-lane={item.lane}>
           <Stepper
             value={evergreen ? 5 + count * 5 : count}
-            min={evergreen ? 5 : 1}
+            min={evergreen ? 5 : sessions}
             max={evergreen ? 15 : 20}
             onChange={(n) => changeCount(evergreen ? count + (n > 5 + count * 5 ? 1 : -1) : n)}
             label={evergreen ? "Episode length" : units}
-            suffix={evergreen ? "min" : ""}
+            suffix="min"
           />
           {action}
         </div>
@@ -101,11 +105,18 @@ export function PackageDetail({
             <img src={item.icon} width="72" height="72" alt="" />
           </div>
           <div className="pc-detail-price">
-            <strong>{money(total)}</strong>
+            <strong>
+              {money(total)}
+              <small> / month</small>
+            </strong>
             <span>{estimate.scope}</span>
           </div>
           <p className="pc-description">
             {item.description} Planned, directed and delivered edited, colored and mixed.
+          </p>
+          <p className="pc-estimate-note">
+            {PRODUCTION_CONTRACT_NOTE} The amount above is the selected production scope, not the
+            full contract total.
           </p>
           <section className="pc-package-uses">
             <h2>What you can make</h2>
@@ -127,7 +138,7 @@ export function PackageDetail({
                   <>
                     {sessions} {sessions === 1 ? "session" : "sessions"} ·{" "}
                     {money(sessions * SESSION_PRICE)}
-                    <br />+{money(FINISHED_VIDEO_PRICE)} per video
+                    <br />+{money(FINISHED_VIDEO_PRICE)} per finished minute
                   </>
                 )}
               </p>
@@ -137,21 +148,21 @@ export function PackageDetail({
               role="group"
               aria-label={evergreen ? "Episode length presets" : `${units} presets`}
             >
-              {(evergreen ? [0, 1, 2] : [4, 6, 12]).map((n) => (
+              {(evergreen ? [0, 1, 2] : [sessions, sessions + 1, sessions + 2]).map((n) => (
                 <button key={n} aria-pressed={count === n} onClick={() => changeCount(n)}>
-                  {evergreen ? `${5 + n * 5} min` : n}
+                  {evergreen ? `${5 + n * 5} min` : `${n} min`}
                 </button>
               ))}
             </div>
             <div className="pc-estimate-control">
-              <span>{evergreen ? "Episode length" : "Custom video count"}</span>
+              <span>{evergreen ? "Episode length" : "Finished runtime"}</span>
               <Stepper
                 value={evergreen ? 5 + count * 5 : count}
-                min={evergreen ? 5 : 1}
+                min={evergreen ? 5 : sessions}
                 max={evergreen ? 15 : 20}
                 onChange={(n) => changeCount(evergreen ? count + (n > 5 + count * 5 ? 1 : -1) : n)}
                 label={evergreen ? "Episode length" : units}
-                suffix={evergreen ? "min" : ""}
+                suffix="min"
               />
             </div>
             {!evergreen && (
@@ -176,6 +187,17 @@ export function PackageDetail({
               </details>
             )}
           </section>
+          {!evergreen && (
+            <CutMixPicker
+              minutes={count}
+              cuts={getKitCuts(cart.counts, item.id, count)}
+              onChange={(cuts) => cartStore.setCuts(item.id, cuts)}
+            />
+          )}
+          <ProductionContractPicker
+            value={cart.contractMonths}
+            onChange={cartStore.setContractMonths}
+          />
           <div className="pc-desktop-detail-action">{action}</div>
           <p className="pc-sr" role="status">
             {announcement}

@@ -1,7 +1,13 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Check } from "lucide-react";
 import { useState } from "react";
-import { cartStore, useCart, getKitSessionCount, kitAddOnCountKey } from "@/lib/cart-store";
+import {
+  cartStore,
+  useCart,
+  getKitSessionCount,
+  kitAddOnCountKey,
+  getKitCuts,
+} from "@/lib/cart-store";
 import {
   ADD_ONS,
   FINISHED_VIDEO_PRICE,
@@ -15,6 +21,8 @@ import {
 import { CollectionShell } from "./CollectionShell";
 import { collectionLanes } from "./CollectionPage";
 import { money, Stepper } from "./controls";
+import { CutMixPicker } from "./CutMixPicker";
+import { ProductionContractPicker } from "./ProductionContractPicker";
 import { packageEstimate } from "./package-estimate";
 
 const ESTIMATE_EXTRA_IDS = new Set([
@@ -50,7 +58,8 @@ export function PricingPage({
   const item = getPackageById(id)!;
   const sessions =
     chosenSessions ?? (cart.selected[id] ? getKitSessionCount(cart.counts, id) : item.sessions);
-  const count = chosenCount ?? cart.counts[id] ?? item.editable!.defaultCount;
+  const draftCount = chosenCount ?? cart.counts[id] ?? item.editable!.defaultCount;
+  const count = item.lane === "evergreen" ? draftCount : Math.max(sessions, draftCount);
   const evergreen = item.lane === "evergreen";
   const availableExtras = ADD_ONS.filter(
     (extra) =>
@@ -139,7 +148,7 @@ export function PricingPage({
             <div className="pc-rate">
               <strong>+{money(FINISHED_VIDEO_PRICE)}</strong>
               <p>
-                <b>per finished video</b>edited, colored, mixed
+                <b>per finished minute</b>edited, colored, mixed
               </p>
             </div>
             <div className="pc-rate">
@@ -202,33 +211,44 @@ export function PricingPage({
           )}
           <div className="pc-estimate-control">
             <div>
-              <strong>{evergreen ? "Episode length" : "Videos you take home"}</strong>
+              <strong>{evergreen ? "Episode length" : "Finished runtime"}</strong>
               <small>
                 {evergreen
                   ? "5-minute increments"
-                  : `${money(FINISHED_VIDEO_PRICE)} per finished video`}
+                  : `${money(FINISHED_VIDEO_PRICE)} per finished minute`}
               </small>
             </div>
             <Stepper
-              label={evergreen ? "Episode length" : "Videos"}
+              label={evergreen ? "Episode length" : "Finished minutes"}
               value={evergreen ? 5 + count * 5 : count}
-              min={evergreen ? 5 : 1}
+              min={evergreen ? 5 : sessions}
               max={evergreen ? 15 : 20}
               onChange={(n) => setCount(evergreen ? count + (n > 5 + count * 5 ? 1 : -1) : n)}
-              suffix={evergreen ? "min" : ""}
+              suffix="min"
             />
           </div>
           <div
             className="pc-segmented pc-estimate-presets"
             role="group"
-            aria-label={evergreen ? "Episode length presets" : "Video count presets"}
+            aria-label={evergreen ? "Episode length presets" : "Finished-minute presets"}
           >
-            {(evergreen ? [0, 1, 2] : [4, 6, 12]).map((n) => (
+            {(evergreen ? [0, 1, 2] : [sessions, sessions + 1, sessions + 2]).map((n) => (
               <button key={n} aria-pressed={count === n} onClick={() => setCount(n)}>
-                {evergreen ? `${5 + n * 5} min` : `${n} videos`}
+                {evergreen ? `${5 + n * 5} min` : `${n} min`}
               </button>
             ))}
           </div>
+          {!evergreen && (
+            <CutMixPicker
+              minutes={count}
+              cuts={getKitCuts(cart.counts, id, count)}
+              onChange={(cuts) => cartStore.setCuts(id, cuts)}
+            />
+          )}
+          <ProductionContractPicker
+            value={cart.contractMonths}
+            onChange={cartStore.setContractMonths}
+          />
           <details className="pc-estimate-extras">
             <summary>
               Optional extras{" "}
@@ -254,7 +274,7 @@ export function PricingPage({
             </div>
           </details>
           <div className="pc-estimate-total">
-            <span>Estimated project</span>
+            <span>Monthly production estimate</span>
             <strong aria-live="polite">{money(total)}</strong>
           </div>
           <p className="pc-estimate-breakdown">
@@ -271,8 +291,9 @@ export function PricingPage({
               )}
           </p>
           <p className="pc-estimate-note">
-            Scope, filming capacity, tax and travel are confirmed in your quote. No payment is
-            collected with this request.
+            Production requires a 3-, 6-, or 12-month contract. This is a scope estimate; your quote
+            confirms recurring frequency, term discounts, tax and travel. No payment is collected
+            with this request.
           </p>
           <div className="pc-desktop-pricing-action">{action}</div>
         </section>
@@ -295,7 +316,8 @@ export function PricingPage({
             <summary>How payment works</summary>
             <p>
               First, we confirm your scope, location and schedule. Your final quote sets out tax,
-              travel, the agreed deposit and payment terms before you pay.
+              travel, the 50% deposit and remaining payment schedule before you pay. We then arrange
+              kickoff and an optional strategy call.
             </p>
           </details>
           <Link to="/shop" className="pc-section-link">

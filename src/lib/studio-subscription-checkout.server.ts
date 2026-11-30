@@ -1,3 +1,5 @@
+import { JANUARY_CAMPAIGN, STUDIO_JANUARY_INTRO, studioJanuaryEligible } from "./january-campaign";
+import { ensureStudioJanuaryCoupon } from "./studio-january-coupon.server";
 import { stripeSecretKey, stripeTestMode } from "@/lib/stripe-env";
 import Stripe from "stripe";
 import { studioBillingAdmin } from "./studio-credit-runtime.server";
@@ -83,9 +85,23 @@ export async function openStudioMembershipCheckout(input: {
     : input.boothCode
       ? "booth"
       : "public";
-  const offerTag = offer ? (tierOffer ? `tier-${offer}` : offer) : "regular";
+  const januaryOffer = studioJanuaryEligible({
+    plan: input.plan,
+    interval: input.interval,
+    previousSubscriptions: subscriptions.data.length,
+  });
+  const offerTag = januaryOffer
+    ? "cyberweek-2026-20x3"
+    : offer
+      ? tierOffer
+        ? `tier-${offer}`
+        : offer
+      : "regular";
+  const promotion = januaryOffer || Boolean(offer);
+  const campaignId = januaryOffer ? JANUARY_CAMPAIGN.code : offer ? expoCampaign.id : undefined;
   let couponId: string | null = null;
-  if (offer && tierOffer) {
+  if (januaryOffer) couponId = await ensureStudioJanuaryCoupon(stripe);
+  else if (offer && tierOffer) {
     const tier = expoCampaign.tierOffers[offer];
     couponId = tier.couponId;
     // Create the percent-off coupon on first use in whichever Stripe mode is active.
@@ -141,11 +157,15 @@ export async function openStudioMembershipCheckout(input: {
                   ],
                 },
               ],
-              ...(offer
+              ...(promotion
                 ? {
                     discounts: [{ coupon: couponId! }],
                     expires_at:
-                      Math.floor(Date.now() / 1000) + expoCampaign.checkoutWindowMinutes * 60,
+                      Math.floor(Date.now() / 1000) +
+                      (januaryOffer
+                        ? STUDIO_JANUARY_INTRO.checkoutWindowMinutes
+                        : expoCampaign.checkoutWindowMinutes) *
+                        60,
                   }
                 : { allow_promotion_codes: true }),
               success_url: `${input.origin}/studio/billing?checkout=success${offer ? "&expo=1" : ""}`,
@@ -156,7 +176,7 @@ export async function openStudioMembershipCheckout(input: {
                   plan,
                   interval,
                   offer: offerTag,
-                  ...(offer ? { campaign_id: expoCampaign.id } : {}),
+                  ...(promotion ? { campaign_id: campaignId } : {}),
                 },
               },
               metadata: {
@@ -164,7 +184,7 @@ export async function openStudioMembershipCheckout(input: {
                 plan,
                 interval,
                 offer: offerTag,
-                ...(offer ? { campaign_id: expoCampaign.id } : {}),
+                ...(promotion ? { campaign_id: campaignId } : {}),
               },
             },
             { idempotencyKey: `studio-membership:${row.attempt_id}:${offerTag}` },

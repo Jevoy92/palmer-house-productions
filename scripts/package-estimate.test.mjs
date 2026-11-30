@@ -105,12 +105,12 @@ test("a saved extra and quantity are included in the displayed line total and sc
   assertCheckoutTotal(f, estimate, 6075);
   assert.equal(estimate.line.price, 2025);
   assert.match(estimate.scope, /3 packages/);
-  assert.match(estimate.scope, /10 finished videos each/);
+  assert.match(estimate.scope, /10 edited minutes each/);
   assert.match(estimate.scope, /Includes Caption Pack/);
   assert.equal(JSON.stringify(original), before, "rendering must not mutate the saved plan");
 });
 
-test("monthly savings apply to saved extras before multiplying by quantity", () => {
+test("term savings apply to production while extras retain their full price", () => {
   const f = fixture();
   const { cartStore, kitAddOnCountKey, kitCadenceCountKey } = f.cart;
   const item = f.catalog.getPackageById("social-content");
@@ -118,17 +118,18 @@ test("monthly savings apply to saved extras before multiplying by quantity", () 
   cartStore.setCount(kitAddOnCountKey(item.id, "caption-pack"), 1);
   cartStore.setCount(kitCadenceCountKey(item.id), 1);
   cartStore.changeQty(item.id, 3);
+  cartStore.setContractMonths(12);
 
   const estimate = f.estimate(cartStore.getSnapshot(), item);
 
-  assertCheckoutTotal(f, estimate, 4860);
-  assert.equal(estimate.line.price, 1620);
+  assertCheckoutTotal(f, estimate, 4905);
+  assert.equal(estimate.line.price, 1635);
   assert.match(estimate.scope, /Monthly/);
   assert.match(estimate.scope, /Caption Pack/);
   assert.doesNotMatch(estimate.scope, /Offer applied/);
 });
 
-test("a bundle discounts the package base, retains full-price extras, and counts other eligible lines", () => {
+test("contract discount replaces old bundle offers and preserves other lines", () => {
   const f = fixture();
   const { cartStore, kitAddOnCountKey } = f.cart;
   const item = f.catalog.getPackageById("social-content");
@@ -137,13 +138,14 @@ test("a bundle discounts the package base, retains full-price extras, and counts
   cartStore.setCount(kitAddOnCountKey(item.id, "caption-pack"), 1);
   cartStore.changeQty(item.id, 3);
   cartStore.applyOffer("STARTERDUO");
+  cartStore.setContractMonths(3);
 
   const estimate = f.estimate(cartStore.getSnapshot(), item, { count: 12 });
 
   // Three copies of ($2,250 × 90% + $75), not 90% of the extras too.
   assertCheckoutTotal(f, estimate, 6300);
   assert.equal(estimate.line.price, 2100);
-  assert.match(estimate.scope, /Offer applied/);
+  assert.match(estimate.scope, /3-month contract/);
   assert.equal(estimate.cart.selected.commercials, 1);
   assert.equal(estimate.cart.counts.commercials, 4);
 });
@@ -156,6 +158,7 @@ test("scope and extra edits preserve saved quantity, cadence, other lines and pe
   cartStore.setCount(kitAddOnCountKey(item.id, "caption-pack"), 1);
   cartStore.setCount(kitCadenceCountKey(item.id), 1);
   cartStore.changeQty(item.id, 2);
+  cartStore.setContractMonths(12);
   cartStore.add("diy-strategy-blueprint", 2);
   const original = cartStore.getSnapshot();
   const before = JSON.stringify(original);
@@ -167,7 +170,7 @@ test("scope and extra edits preserve saved quantity, cadence, other lines and pe
   });
 
   // Two monthly copies of ($900 filming + $1,200 videos + $50 thumbnails).
-  assertCheckoutTotal(f, estimate, 3440);
+  assertCheckoutTotal(f, estimate, 3460);
   assert.equal(estimate.cart.selected[item.id], 2);
   assert.equal(estimate.cart.selected["diy-strategy-blueprint"], 2);
   assert.equal(estimate.cart.counts[kitCadenceCountKey(item.id)], 1);
@@ -185,7 +188,7 @@ test("scope and extra edits preserve saved quantity, cadence, other lines and pe
   assertCheckoutTotal(
     reloaded,
     reloaded.estimate(saved, reloaded.catalog.getPackageById(item.id)),
-    3440,
+    3460,
   );
 });
 
@@ -205,7 +208,7 @@ test("Evergreen preserves eligible saved add-ons while changing episode length",
   assert.doesNotMatch(estimate.scope, /0 filming sessions/);
 });
 
-test("new packages keep approved one-time defaults without changing other monthly lines", () => {
+test("new packages use monthly runtime scope while preserving other selections", () => {
   const f = fixture();
   const { cartStore, buildReceiptLines, kitCadenceCountKey } = f.cart;
   cartStore.configurePackage("onboarding", { count: 6, sessions: 1 });
@@ -214,15 +217,15 @@ test("new packages keep approved one-time defaults without changing other monthl
 
   const estimate = f.estimate(cartStore.getSnapshot(), item);
 
-  assertCheckoutTotal(f, estimate, 1350);
+  assertCheckoutTotal(f, estimate, 600);
   assert.equal(estimate.line.qty, 1);
-  assert.equal(estimate.line.cadence, "one-time");
+  assert.equal(estimate.line.cadence, "monthly");
   assert.equal(estimate.cart.counts[kitCadenceCountKey(item.id)], 0);
-  assert.doesNotMatch(estimate.scope, /Monthly|Includes|Offer applied/);
+  assert.match(estimate.scope, /Monthly/);
   saveProjection(f.cart, estimate);
   const receipt = buildReceiptLines(cartStore.getSnapshot());
-  assert.equal(receipt.find((line) => line.id === item.id).price, 1350);
-  assert.equal(receipt.find((line) => line.id === item.id).cadence, "one-time");
+  assert.equal(receipt.find((line) => line.id === item.id).price, 600);
+  assert.equal(receipt.find((line) => line.id === item.id).cadence, "monthly");
   assert.equal(receipt.find((line) => line.id === "onboarding").cadence, "monthly");
-  assert.equal(receipt.find((line) => line.id === "onboarding").price, 1080);
+  assert.equal(receipt.find((line) => line.id === "onboarding").price, 1350);
 });

@@ -1,0 +1,500 @@
+.ny-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.5rem;
+  background: #34204c;
+  color: #fff;
+  padding: 0.9rem 1.25rem;
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+.ny-banner > span:first-child {
+  color: #dac5f4;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.ny-banner > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.ny-page {
+  --ny-accent: #67418e;
+  max-width: 1440px;
+  margin: auto;
+  padding: 0 clamp(20px, 5vw, 80px);
+}
+html[data-site-theme="dark"] .ny-page {
+  --ny-accent: #d3b2f5;
+}
+.ny-page section[id] {
+  scroll-margin-top: 100px;
+}
+.ny-kicker {
+  font:
+    700 0.67rem/1.5 "JetBrains Mono",
+    monospace;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ny-accent);
+}
+.ny-hero {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  align-items: center;
+  gap: 5%;
+  padding: 65px 0 80px;
+}
+.ny-hero h1 {
+  font-size: clamp(48px, 5.7vw, 82px);
+  line-height: 0.98;
+  letter-spacing: -0.06em;
+  font-weight: 800;
+  margin: 1.3rem 0;
+}
+.ny-hero h1 em {
+  color: var(--ny-accent);
+  font-style: normal;
+}
+.ny-lede {
+  max-width: 31rem;
+  font-size: 1.05rem;
+  line-height: 1.75;
+  color: var(--site-muted);
+}
+.ny-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin: 1.8rem 0 1rem;
+}
+.ny-primary {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1rem 1.25rem;
+  border: 0;
+  border-radius: 8px;
+  background: #34204c;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  text-decoration: none;
+  min-height: 48px;
+}
+.ny-primary:hover {
+  background: #51306f;
+}
+.ny-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.ny-small {
+  color: var(--site-muted);
+  font-size: 0.75rem;
+  line-height: 1.7;
+}
+.ny-films {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  position: relative;
+  gap: 12px;
+  padding-top: 100px;
+}
+.ny-year {
+  position: absolute;
+  left: -6px;
+  top: -30px;
+  font-size: clamp(100px, 12vw, 170px);
+  line-height: 1;
+  letter-spacing: -0.07em;
+  font-weight: 850;
+  color: var(--ny-accent);
+  opacity: 0.18;
+}
+.ny-films figure {
+  margin: 0;
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  aspect-ratio: 0.64;
+  background: #211b2a;
+}
+.ny-films figure:nth-of-type(2) {
+  margin-top: 55px;
+}
+.ny-films img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ny-films figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 3rem 1rem 1rem;
+  background: linear-gradient(transparent, #121016ee);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.ny-film-link {
+  grid-column: 1 / -1;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+}
+.ny-deadline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2rem;
+  border-block: 1px solid var(--site-line);
+  background: var(--site-raised);
+}
+.ny-deadline h2 {
+  margin: 0.5rem 0;
+  font-size: 1.5rem;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+.ny-deadline p:not(.ny-kicker) {
+  max-width: 34rem;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  color: var(--site-muted);
+}
+.ny-countdown {
+  display: flex;
+  gap: 1.5rem;
+}
+.ny-countdown div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ny-countdown strong {
+  font-size: 2.5rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.ny-countdown span {
+  color: var(--site-muted);
+  font:
+    0.65rem/2 "JetBrains Mono",
+    monospace;
+}
+.ny-section {
+  padding: 90px 0;
+}
+.ny-section-heading {
+  max-width: 650px;
+  margin-bottom: 2.5rem;
+}
+.ny-section-heading h2,
+.ny-next h2 {
+  font-size: clamp(32px, 4vw, 52px);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  font-weight: 750;
+  margin: 1rem 0;
+}
+.ny-section-heading > p:last-child {
+  line-height: 1.8;
+  color: var(--site-muted);
+  font-size: 0.95rem;
+}
+.ny-production {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6%;
+}
+.ny-scope h3 {
+  font-size: 1.3rem;
+  font-weight: 750;
+  margin-bottom: 1.5rem;
+}
+.ny-scope ul {
+  padding: 0;
+  list-style: none;
+}
+.ny-scope li {
+  display: flex;
+  gap: 1rem;
+  margin: 0 0 1.5rem;
+  line-height: 1.7;
+  font-size: 0.85rem;
+  color: var(--site-muted);
+}
+.ny-scope li svg {
+  flex: none;
+  color: var(--ny-accent);
+  margin-top: 3px;
+}
+.ny-scope li strong {
+  display: block;
+  color: var(--site-ink);
+  font-size: 0.95rem;
+}
+.ny-scope > p {
+  font-size: 0.8rem;
+  line-height: 1.7;
+  color: var(--site-muted);
+  margin: 1.5rem 0;
+}
+.ny-plan {
+  padding: 1.8rem;
+  border-radius: 16px;
+  background: var(--site-raised);
+}
+.ny-terms {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 1.25rem 0 1.75rem;
+}
+.ny-terms button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid var(--site-line);
+  border-radius: 8px;
+  padding: 0.9rem 0.4rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+  background: var(--site-surface);
+}
+.ny-terms button[aria-pressed="true"] {
+  background: #34204c;
+  color: white;
+  border-color: transparent;
+}
+.ny-terms span {
+  font-size: 0.72rem;
+}
+.ny-price {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.ny-price > s {
+  font-size: 1.1rem;
+  color: var(--site-muted);
+}
+.ny-price > strong {
+  font-size: 3.8rem;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+.ny-price small {
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--site-muted);
+}
+.ny-price > span {
+  font-size: 0.75rem;
+  color: var(--site-muted);
+  line-height: 1.7;
+}
+.ny-payments {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  padding: 1.25rem 0;
+  margin: 1rem 0;
+  border-block: 1px solid var(--site-line);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--site-muted);
+}
+.ny-payments b {
+  display: block;
+  font-size: 1.2rem;
+  color: var(--site-ink);
+}
+.ny-plan .ny-primary {
+  width: 100%;
+}
+.ny-plan .ny-small {
+  margin: 1rem 0 0;
+}
+.ny-studio {
+  border-top: 1px solid var(--site-line);
+}
+.ny-memberships {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.ny-memberships article {
+  padding: 1.5rem;
+  border: 1px solid var(--site-line);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+}
+.ny-memberships article[data-featured="true"] {
+  background: var(--site-raised);
+}
+.ny-memberships h3 {
+  font-size: 1.7rem;
+  font-weight: 750;
+  margin: 0.6rem 0;
+  letter-spacing: -0.04em;
+}
+.ny-membership-price {
+  font-size: 2.1rem;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+.ny-membership-price span {
+  font-size: 0.8rem;
+  color: var(--site-muted);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.ny-memberships ul {
+  padding: 0;
+  list-style: none;
+  margin: 1.5rem 0;
+  flex: 1;
+}
+.ny-memberships li {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+.ny-memberships li svg {
+  flex: none;
+  color: var(--ny-accent);
+  margin-top: 3px;
+}
+.ny-next {
+  border-top: 1px solid var(--site-line);
+  padding: 70px 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8%;
+}
+.ny-next > div > p:not(.ny-kicker) {
+  font-size: 0.9rem;
+  color: var(--site-muted);
+  line-height: 1.7;
+  margin: 1rem 0;
+}
+.ny-next ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.ny-next li {
+  display: flex;
+  gap: 1.25rem;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--site-line);
+}
+.ny-next li b {
+  color: var(--ny-accent);
+  font:
+    0.8rem/2 "JetBrains Mono",
+    monospace;
+}
+.ny-next li strong {
+  display: block;
+  font-size: 1rem;
+  color: var(--site-ink);
+  margin-bottom: 0.3rem;
+}
+.ny-next li span {
+  color: var(--site-muted);
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+.ny-terms-copy {
+  max-width: 900px;
+  padding: 0 0 70px;
+  font-size: 0.75rem;
+  line-height: 1.9;
+  color: var(--site-muted);
+}
+.ny-terms-copy h2 {
+  font-weight: 700;
+  color: var(--site-ink);
+  font-size: 0.85rem;
+}
+.ny-page :is(a, button):focus-visible {
+  outline: 3px solid var(--ny-accent);
+  outline-offset: 4px;
+}
+@media (max-width: 760px) {
+  .ny-hero {
+    grid-template-columns: 1fr;
+    padding: 35px 0 45px;
+    gap: 30px;
+  }
+  .ny-hero h1 {
+    font-size: clamp(44px, 12vw, 68px);
+  }
+  .ny-films {
+    max-width: 500px;
+    padding-top: 65px;
+  }
+  .ny-year {
+    top: -10px;
+    font-size: 110px;
+  }
+  .ny-films figure {
+    aspect-ratio: 0.9;
+  }
+  .ny-films figure:nth-of-type(2) {
+    margin-top: 25px;
+  }
+  .ny-deadline {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1.5rem;
+  }
+  .ny-section {
+    padding: 55px 0;
+  }
+  .ny-production,
+  .ny-next,
+  .ny-memberships {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+  .ny-plan {
+    padding: 1.25rem;
+  }
+  .ny-banner {
+    text-align: center;
+    gap: 0.35rem;
+  }
+  .ny-banner > span:first-child {
+    width: 100%;
+  }
+  .ny-banner > span:last-child {
+    display: none;
+  }
+  .ny-price > strong {
+    font-size: 3.4rem;
+  }
+}

@@ -44,7 +44,7 @@ function PricingHub() {
                 ${SESSION_PRICE} <span className="text-sm font-normal">per filming session</span>
               </p>
               <p className="mt-2 text-lg font-semibold">
-                + ${FINISHED_VIDEO_PRICE} per finished video
+                + ${FINISHED_VIDEO_PRICE} per finished minute
               </p>
               <p className="mt-3 text-sm text-muted-foreground">
                 Two hours on location. Educational episodes start at $

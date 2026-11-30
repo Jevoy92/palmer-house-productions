@@ -77,7 +77,10 @@ function ProductCard({
         {featured && <p>{item.description}</p>}
         <div className="pc-card-buy">
           <div>
-            <strong>{money(estimate.total)}</strong>
+            <strong>
+              {money(estimate.total)}
+              <small> / month</small>
+            </strong>
             <small>{estimate.scope.replace("filming ", "").replace("finished ", "")}</small>
           </div>
           {featured && (
@@ -150,7 +153,9 @@ export function CollectionPage({ lane, q = "" }: { lane?: PalAccent | "all"; q?:
           </section>
           <section className="pc-collection-intro">
             <h2>A Pal for every purpose.</h2>
-            <p>Ten clear packages. Four ways to put video to work.</p>
+            <p>
+              Ten starting points. Build your scope within a 3-, 6- or 12-month production contract.
+            </p>
           </section>
           {PAL_GROUPS.map((group) => {
             const items = group.items

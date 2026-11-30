@@ -1,3 +1,4 @@
+import * as january from "../src/lib/january-campaign.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -362,6 +363,8 @@ function membershipCheckoutFixture(
   sessionStatus = "complete",
   requestedPlan = "creator",
   billing = {},
+  promo = false,
+  history = [],
 ) {
   const calls = [];
   const rows = [
@@ -405,8 +408,17 @@ function membershipCheckoutFixture(
     },
   };
   const stripe = {
+    coupons: {
+      retrieve: async () => {
+        throw Object.assign(new Error("missing"), { code: "resource_missing" });
+      },
+      create: async (params, options) => {
+        calls.push({ name: "stripe.coupon", params, options });
+        return { ...params, valid: true };
+      },
+    },
     subscriptions: {
-      list: async () => ({ data: [], has_more: false }),
+      list: async () => ({ data: history, has_more: false }),
       retrieve: async () => ({ status: priorStatus }),
     },
     checkout: {
@@ -417,9 +429,14 @@ function membershipCheckoutFixture(
           subscription: "sub_old",
           url: "https://checkout.stripe.com/old",
         }),
-        create: async () => {
-          calls.push({ name: "stripe.create" });
-          return { id: "cs_new", status: "open", url: "https://checkout.stripe.com/new" };
+        create: async (params, options) => {
+          calls.push({ name: "stripe.create", params, options });
+          return {
+            id: "cs_new",
+            status: "open",
+            url: "https://checkout.stripe.com/new",
+            metadata: params.metadata,
+          };
         },
         expire: async () => {
           calls.push({ name: "stripe.expire" });
@@ -439,6 +456,15 @@ function membershipCheckoutFixture(
       "./studio-credit-runtime.server": { studioBillingAdmin: () => admin },
       // Lease recovery tests use regular pricing regardless of the wall-clock date.
       "./expo-campaign": { expoOfferLive: () => false },
+      "./january-campaign": {
+        ...january,
+        studioJanuaryEligible: (input) =>
+          promo &&
+          january.studioJanuaryEligible({
+            ...input,
+            now: Date.parse(january.JANUARY_CAMPAIGN.startsAt) + 1000,
+          }),
+      },
     },
     { STRIPE_SECRET_KEY: "sk_live_fixture_no_real_payments" },
   )("src/lib/studio-subscription-checkout.server");
@@ -499,4 +525,64 @@ test("membership checkout cannot sell access while a billing hold or refund debt
       false,
     );
   }
+});
+
+test("Cyber Week subscription checkout creates the approved coupon, replaces stale regular checkout and recovers safely", async () => {
+  const { calls, open } = membershipCheckoutFixture("canceled", "open", "business", {}, true);
+  const result = await open();
+  assert.equal(result.url, "https://checkout.stripe.com/new");
+  const coupon = calls.find((c) => c.name === "stripe.coupon");
+  assert.equal(coupon.params.percent_off, 20);
+  assert.equal(coupon.params.duration_in_months, 3);
+  assert.equal(coupon.params.duration, "repeating");
+  const created = calls.find((c) => c.name === "stripe.create");
+  assert.equal(created.params.discounts[0].coupon, coupon.params.id);
+  assert.equal(created.params.allow_promotion_codes, undefined);
+  assert.equal(created.params.subscription_data.metadata.campaign_id, "JANUARY27");
+  assert.ok(created.params.expires_at - Math.floor(Date.now() / 1000) <= 1800);
+  assert.ok(
+    calls.findIndex((c) => c.name === "stripe.expire") <
+      calls.findIndex((c) => c.name === "stripe.create"),
+  );
+  assert.match(created.options.idempotencyKey, /attempt-new:cyberweek-2026-20x3$/);
+});
+test("a previous canceled membership cannot reclaim the introduction discount", async () => {
+  const { calls, open } = membershipCheckoutFixture("canceled", "open", "business", {}, true, [
+    { status: "canceled" },
+  ]);
+  await open();
+  assert.equal(
+    calls.some((c) => c.name === "stripe.coupon"),
+    false,
+  );
+  assert.equal(calls.find((c) => c.name === "stripe.create").params.discounts, undefined);
+});
+test("coupon validation fails closed on mismatched commercial terms or network failures", async () => {
+  const { ensureStudioJanuaryCoupon } = loader()("src/lib/studio-january-coupon.server");
+  let creates = 0;
+  await assert.rejects(
+    ensureStudioJanuaryCoupon({
+      coupons: {
+        retrieve: async () => ({ valid: true, percent_off: 50 }),
+        create: async () => {
+          creates++;
+        },
+      },
+    }),
+    /billing check/,
+  );
+  await assert.rejects(
+    ensureStudioJanuaryCoupon({
+      coupons: {
+        retrieve: async () => {
+          throw new Error("network timeout");
+        },
+        create: async () => {
+          creates++;
+        },
+      },
+    }),
+    /network timeout/,
+  );
+  assert.equal(creates, 0);
 });

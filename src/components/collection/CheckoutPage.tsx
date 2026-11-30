@@ -7,6 +7,7 @@ import {
   cartStore,
   cartSubtotal,
   getKitSessionCount,
+  getKitCuts,
   kitSessionCountKey,
   receiptLineConfiguration,
   useCart,
@@ -22,6 +23,10 @@ import { buildQuoteSnapshot, type QuoteSnapshot } from "@/lib/quote-engine";
 import { createDepositCheckout } from "@/lib/stripe-checkout";
 import { CollectionShell } from "./CollectionShell";
 import { money } from "./controls";
+import { CutMixPicker } from "./CutMixPicker";
+import { ProductionContractPicker } from "./ProductionContractPicker";
+import { PRODUCTION_CONTRACT_NOTE, validCutMix } from "@/lib/production-contracts";
+import { QUICK_CHAT_BOOKING_URL, QUICK_CHAT_DETAILS } from "@/lib/booking-links";
 
 type PlanDetails = { name: string; email: string; city: string; timing: string; ongoing: boolean };
 type DetailErrors = Partial<Record<"name" | "email" | "city", string>>;
@@ -194,6 +199,12 @@ export function CheckoutPage({ quoteReference }: { quoteReference?: string }) {
   const [step, setStep] = useState<1 | 2>(1);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [details, setDetails] = useState<PlanDetails>(EMPTY_DETAILS);
+  useEffect(() => {
+    if (cart.campaignCode === "JANUARY27")
+      setDetails((current) =>
+        current.timing === "Flexible" ? { ...current, timing: "January 2027" } : current,
+      );
+  }, [cart.campaignCode]);
   const [errors, setErrors] = useState<DetailErrors>({});
   const [submission, setSubmission] = useState<SubmissionState>({ kind: "idle" });
   const [briefCopied, setBriefCopied] = useState(false);
@@ -205,8 +216,25 @@ export function CheckoutPage({ quoteReference }: { quoteReference?: string }) {
   const status = useRef<HTMLDivElement>(null);
   const submitted = submission.kind === "received";
   const sending = submission.kind === "sending";
+  const hasProduction =
+    lines.some((line) => Boolean(getPackageById(line.id))) || Boolean(cart.migrationReview?.length);
+  const monthlySubtotal = lines
+    .filter((line) => line.cadence === "monthly")
+    .reduce((sum, line) => sum + line.price * line.qty, 0);
+  const oneTimeSubtotal = subtotal - monthlySubtotal;
+  const invalidCutLine = lines.find((line) => {
+    const pkg = getPackageById(line.id);
+    const minutes = cart.counts[line.id] ?? pkg?.editable?.defaultCount ?? 1;
+    return (
+      pkg &&
+      pkg.lane !== "evergreen" &&
+      !validCutMix(getKitCuts(cart.counts, line.id, minutes), minutes)
+    );
+  });
   const hasMonthly = lines.some((line) => line.cadence === "monthly");
   const planFingerprint = JSON.stringify({
+    contractMonths: cart.contractMonths,
+    campaignCode: cart.campaignCode,
     selected: cart.selected,
     counts: cart.counts,
     cadence: cart.cadence,
@@ -235,6 +263,14 @@ export function CheckoutPage({ quoteReference }: { quoteReference?: string }) {
   }, [planFingerprint, sending, submission.kind]);
 
   function goToStep(next: 1 | 2) {
+    if (next === 2 && invalidCutLine) {
+      setEditingId(invalidCutLine.id);
+      return;
+    }
+    if (next === 2 && hasProduction && !cart.contractMonths) {
+      document.getElementById("pc-contract")?.focus();
+      return;
+    }
     setStep(next);
     setEditingId(null);
     requestAnimationFrame(() => {
@@ -253,7 +289,10 @@ export function CheckoutPage({ quoteReference }: { quoteReference?: string }) {
     const name = details.name.trim(),
       email = details.email.trim(),
       city = details.city.trim();
-    const note = `Filming city: ${city}\nTiming: ${details.timing}\nOngoing support: ${details.ongoing ? "Interested; please discuss options" : "Not requested"}`;
+    const contractNote = hasProduction
+      ? `${cart.campaignCode ? `Campaign: ${cart.campaignCode}; January 2027 production request. ` : ""}Production commitment: ${cart.contractMonths} months. Monthly production estimate: ${money(monthlySubtotal)}. Contract production total: ${money(monthlySubtotal * (cart.contractMonths ?? 0))}. 50% upfront each month: ${money(monthlySubtotal / 2)}; 50% on monthly final-asset approval: ${money(monthlySubtotal / 2)}. Separate one-time items: ${money(oneTimeSubtotal)}. ${PRODUCTION_CONTRACT_NOTE}\n`
+      : "";
+    const note = `${contractNote}Filming city: ${city}\nTiming: ${details.timing}\nOptional strategy call: ${details.ongoing ? "Interested; please discuss options" : "Not requested"}`;
     const snapshot = buildQuoteSnapshot({
       cart,
       reference: reference.current,
@@ -279,7 +318,7 @@ export function CheckoutPage({ quoteReference }: { quoteReference?: string }) {
       `Name: ${name}\nEmail: ${email}\n${note}`,
       itemSummary,
       ...(legacyNote ? [legacyNote] : []),
-      `Estimated project: ${estimate}${hasMonthly ? " (includes recurring items listed above)" : ""}`,
+      `Monthly scope plus separate one-time items: ${estimate}${hasMonthly ? " (includes recurring items listed above)" : ""}`,
       "Please confirm scope, scheduling, tax, travel, and payment terms in a quote. No payment is authorized by this request.",
     ].join("\n\n");
     const request: PlanRequest = {
@@ -324,6 +363,11 @@ export function CheckoutPage({ quoteReference }: { quoteReference?: string }) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submissionLock.current || sending || submitted || !hasPlan) return;
+    if (hasProduction && (!cart.contractMonths || invalidCutLine)) {
+      setStep(1);
+      if (invalidCutLine) setEditingId(invalidCutLine.id);
+      return;
+    }
     const nextErrors = validatePlanDetails(details, !digitalOnly);
     setErrors(nextErrors);
     const firstError = Object.keys(nextErrors)[0];
@@ -450,7 +494,13 @@ export function CheckoutPage({ quoteReference }: { quoteReference?: string }) {
     <>
       <div className="pc-receipt">
         <div className="pc-total">
-          <strong>{digitalOnly ? "Subtotal" : "Estimated project"}</strong>
+          <strong>
+            {digitalOnly
+              ? "Subtotal"
+              : hasMonthly
+                ? "Monthly scope + one-time items"
+                : "Estimated project"}
+          </strong>
           <strong>{estimate}</strong>
         </div>
         <p>
@@ -536,6 +586,57 @@ export function CheckoutPage({ quoteReference }: { quoteReference?: string }) {
                 ? "Review the work. We’ll confirm the details with you before payment."
                 : "A few details so we can confirm the scope, timing, and final quote."}
           </p>
+          {hasProduction && (
+            <>
+              <ProductionContractPicker
+                value={cart.contractMonths}
+                onChange={cartStore.setContractMonths}
+                disabled={sending || submitted}
+              />
+              {cart.contractMonths && (
+                <div className="pc-contract-summary" aria-live="polite">
+                  <p>
+                    <strong>{money(monthlySubtotal)} / month</strong> · {cart.contractMonths}-month
+                    production commitment
+                  </p>
+                  <p>
+                    {money(monthlySubtotal * cart.contractMonths)} contract production total.{" "}
+                    {oneTimeSubtotal > 0 && `${money(oneTimeSubtotal)} in separate one-time items.`}
+                  </p>
+                  <p>
+                    {money(monthlySubtotal / 2)} upfront each month · {money(monthlySubtotal / 2)}{" "}
+                    on that month’s final-asset approval.
+                  </p>
+                  <small>
+                    Estimated before tax and travel. Term discounts apply to production scope;
+                    extras are not discounted. We confirm member benefits separately without
+                    stacking discounts.
+                  </small>
+                </div>
+              )}
+              {invalidCutLine && (
+                <p role="alert">
+                  The cuts for {invalidCutLine.name} exceed its finished runtime. Edit that item
+                  before continuing.
+                </p>
+              )}
+              <p className="pc-estimate-note">
+                {PRODUCTION_CONTRACT_NOTE} After confirmation and the deposit, we arrange kickoff
+                and an optional strategy call.
+              </p>
+              <a
+                className="pc-section-link"
+                href={QUICK_CHAT_BOOKING_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Prefer a free discovery call? <ArrowRight size={16} />
+              </a>
+              <p className="pc-estimate-note">
+                {QUICK_CHAT_DETAILS}. Choose any available appointment; no purchase needed.
+              </p>
+            </>
+          )}
           {migrationNote}
           {step === 1 ? (
             <>
@@ -647,6 +748,13 @@ export function CheckoutPage({ quoteReference }: { quoteReference?: string }) {
                               </select>
                             </label>
                           )}
+                          {pkg && pkg.lane !== "evergreen" && (
+                            <CutMixPicker
+                              minutes={count}
+                              cuts={getKitCuts(cart.counts, line.id, count)}
+                              onChange={(cuts) => cartStore.setCuts(line.id, cuts)}
+                            />
+                          )}
                           {(!pkg || line.qty > 1) && (
                             <label className="pc-field">
                               <span>Quantity</span>
@@ -757,7 +865,7 @@ export function CheckoutPage({ quoteReference }: { quoteReference?: string }) {
                   {!digitalOnly && (
                     <details className="pc-checkout-extras">
                       <summary>
-                        Timing or ongoing needs <span className="pc-muted">(optional)</span>
+                        Timing or kickoff needs <span className="pc-muted">(optional)</span>
                       </summary>
                       <label className="pc-field">
                         <span>When would you like to start?</span>
@@ -766,11 +874,15 @@ export function CheckoutPage({ quoteReference }: { quoteReference?: string }) {
                           value={details.timing}
                           onChange={(event) => updateDetail("timing", event.target.value)}
                         >
-                          {["Flexible", "This month", "Next month", "In 2–3 months"].map(
-                            (value) => (
-                              <option key={value}>{value}</option>
-                            ),
-                          )}
+                          {[
+                            "Flexible",
+                            "January 2027",
+                            "This month",
+                            "Next month",
+                            "In 2–3 months",
+                          ].map((value) => (
+                            <option key={value}>{value}</option>
+                          ))}
                         </select>
                       </label>
                       <label className="pc-checkbox">
@@ -781,9 +893,10 @@ export function CheckoutPage({ quoteReference }: { quoteReference?: string }) {
                           onChange={(event) => updateDetail("ongoing", event.target.checked)}
                         />
                         <span>
-                          I’m interested in ongoing video support.
+                          I’d like an optional strategy call with my kickoff.
                           <small>
-                            We’ll discuss the right schedule. This does not start a subscription.
+                            We’ll arrange this after your scope, contract and first deposit are
+                            confirmed.
                           </small>
                         </span>
                       </label>

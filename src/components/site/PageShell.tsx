@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { useHydratedReducedMotion } from "@/hooks/use-hydrated-reduced-motion";
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { JanuaryCampaignBanner } from "./JanuaryCampaignBanner";
 import { SiteNav } from "./SiteNav";
 import { SiteFooter } from "./SiteFooter";
 import { Glyph, GlyphBadge, type GlyphName } from "./Glyphs";
@@ -29,6 +30,7 @@ export function PageShell({ children }: { children: ReactNode }) {
       </a>
       <SiteNav />
       <main id="main-content" tabIndex={-1}>
+        <JanuaryCampaignBanner />
         {children}
       </main>
       <SiteFooter />

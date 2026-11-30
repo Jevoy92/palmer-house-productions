@@ -8,6 +8,14 @@
  */
 import { useSyncExternalStore } from "react";
 import {
+  isProductionContractTerm,
+  productionTermPrice,
+  CUT_LENGTHS,
+  cutMixLabel,
+  type CutMix,
+  type ProductionContractTerm,
+} from "./production-contracts";
+import {
   ADD_ONS,
   DIY_DOWNLOADS,
   PAL_GROUPS,
@@ -42,6 +50,19 @@ export function kitAddOnCountKey(itemId: string, addOnId: string): string {
 export const VIDEO_DURATION_OPTIONS = [15, 30, 60] as const;
 export type VideoDurationSeconds = (typeof VIDEO_DURATION_OPTIONS)[number];
 
+export function kitCutCountKey(itemId: string, duration: 15 | 30 | 60): string {
+  return `kit-cut-${duration}:${resolvePackageId(itemId)}`;
+}
+export function getKitCuts(counts: CountsMap, itemId: string, minutes: number): CutMix {
+  if (CUT_LENGTHS.some((duration) => counts[kitCutCountKey(itemId, duration)] !== undefined))
+    return {
+      15: counts[kitCutCountKey(itemId, 15)] ?? 0,
+      30: counts[kitCutCountKey(itemId, 30)] ?? 0,
+      60: counts[kitCutCountKey(itemId, 60)] ?? 0,
+    };
+  const duration = getKitDurationSeconds(counts, itemId);
+  return { 15: 0, 30: 0, 60: 0, [duration]: (minutes * 60) / duration };
+}
 export function kitDurationCountKey(itemId: string): string {
   return `kit-duration:${resolvePackageId(itemId)}`;
 }
@@ -84,6 +105,8 @@ export function getKitOutputCount(runtimeMinutes: number, durationSeconds: numbe
 }
 
 export type CartState = {
+  contractMonths?: ProductionContractTerm;
+  campaignCode?: "JANUARY27";
   selected: SelectedMap;
   counts: CountsMap;
   cadence: PurchaseCadence;
@@ -110,6 +133,7 @@ export type LegacyCartConfiguration = {
   cadence?: PurchaseCadence;
   addOnIds?: string[];
   durationSeconds?: VideoDurationSeconds;
+  pricingBasis?: string;
 };
 
 export const CART_STORAGE_KEY = "ph.quote.cart.v2";
@@ -122,7 +146,7 @@ const EMPTY: CartState = {
   pricingBasis: PACKAGE_PRICING_BASIS,
 };
 const MIGRATION_NOTICE =
-  "Your saved plan uses our current package names and approved prices. Previous edited-minute scopes have been converted to finished-video counts using their saved video length. Review the scope and recalculated estimate before sending. Older configurations needing a separate review remain saved in this browser.";
+  "Your saved plan uses our current package names and approved prices. Production now uses finished minutes within a 3-, 6-, or 12-month contract. Saved finished-video counts need your review and have not been silently converted to minutes. Review the scope and recalculated estimate before sending. Older configurations needing a separate review remain saved in this browser.";
 
 const objectRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -193,6 +217,7 @@ export function normalizeCartState(
     if (typeof value !== "number" || !Number.isFinite(value)) continue;
     if (getPackageById(key)) {
       const item = getPackageById(key)!;
+      if (raw.pricingBasis === "finished-video" && item.lane !== "evergreen") continue;
       if (counts[item.id] === undefined || key === item.id) {
         const duration = VIDEO_DURATION_OPTIONS.includes(
           rawCounts[`kit-duration:${key}`] as VideoDurationSeconds,
@@ -212,15 +237,18 @@ export function normalizeCartState(
       }
       continue;
     }
-    const match = /^(kit-duration|kit-cadence|kit-sessions|kit-addon):([^:]+)(?::([^:]+))?$/.exec(
-      key,
-    );
+    const match =
+      /^(kit-duration|kit-cadence|kit-sessions|kit-addon|kit-cut-15|kit-cut-30|kit-cut-60):([^:]+)(?::([^:]+))?$/.exec(
+        key,
+      );
     if (!match) continue;
     const [, type, rawId, addOnId] = match;
     const item = getPackageById(rawId);
     if (!item) continue;
     const normalizedKey = `${type}:${item.id}${addOnId ? `:${addOnId}` : ""}`;
     if (counts[normalizedKey] !== undefined && rawId !== item.id) continue;
+    if (type.startsWith("kit-cut-") && Number.isInteger(value) && value >= 0 && value <= 80)
+      counts[normalizedKey] = value;
     if (type === "kit-duration" && VIDEO_DURATION_OPTIONS.includes(value as VideoDurationSeconds))
       counts[normalizedKey] = value;
     if (type === "kit-cadence") counts[normalizedKey] = value === 1 ? 1 : 0;
@@ -250,6 +278,23 @@ export function normalizeCartState(
     const pkg = getPackageById(id);
     if (!pkg) {
       selected[id] = Math.min(20, (selected[id] ?? 0) + qty);
+      continue;
+    }
+    if (raw.pricingBasis === "finished-video" && pkg.lane !== "evergreen") {
+      migrationReview.push({
+        id: rawId,
+        canonicalId: id,
+        qty,
+        count: typeof rawCounts[rawId] === "number" ? (rawCounts[rawId] as number) : undefined,
+        sessions:
+          typeof rawCounts[`kit-sessions:${rawId}`] === "number"
+            ? (rawCounts[`kit-sessions:${rawId}`] as number)
+            : pkg.sessions,
+        cadence,
+        pricingBasis: "finished-video",
+        addOnIds: ADD_ONS.filter((a) => rawCounts[`kit-addon:${rawId}:${a.id}`]).map((a) => a.id),
+      });
+      migrated = true;
       continue;
     }
     const legacy = LEGACY_PACKAGE_DEFAULTS[rawId];
@@ -344,6 +389,8 @@ export function normalizeCartState(
     lineGenerations,
     pendingDigitalCheckouts,
     reconciledPurchases,
+    campaignCode: raw.campaignCode === "JANUARY27" ? "JANUARY27" : undefined,
+    contractMonths: isProductionContractTerm(raw.contractMonths) ? raw.contractMonths : undefined,
     offerCode: isOfferCode(raw.offerCode) ? raw.offerCode : undefined,
     ...(migrated ? { migrationNotice: MIGRATION_NOTICE } : {}),
     ...(migrationReview.length ? { migrationReview } : {}),
@@ -437,6 +484,19 @@ export const cartStore = {
       }
     };
   },
+  setCampaign: (campaignCode?: "JANUARY27") => set((s) => ({ ...s, campaignCode })),
+  setCuts: (itemId: string, cuts: CutMix) =>
+    set((s) => ({
+      ...s,
+      counts: {
+        ...s.counts,
+        ...Object.fromEntries(
+          CUT_LENGTHS.map((duration) => [kitCutCountKey(itemId, duration), cuts[duration]]),
+        ),
+      },
+    })),
+  setContractMonths: (contractMonths: ProductionContractTerm) =>
+    set((s) => ({ ...s, contractMonths })),
   setSelected: (selected: SelectedMap) => set((s) => ({ ...s, selected })),
   setCounts: (counts: CountsMap) => set((s) => ({ ...s, counts })),
   setCadence: (cadence: PurchaseCadence) => set((s) => ({ ...s, cadence })),
@@ -600,14 +660,13 @@ export function buildReceiptLines(s: CartState): ReceiptLine[] {
         const runtimeCount = s.counts[it.id] ?? it.editable?.defaultCount ?? 0;
         const sessions = getKitSessionCount(s.counts, it.id);
         const basePrice = computePackagePrice(it, runtimeCount, sessions);
-        const configuredPrice = basePrice + addOnTotal;
-        const itemCadence = getKitCadence(s.counts, it.id, s.cadence);
+        const itemCadence: PurchaseCadence = "monthly";
         const isLongForm = g.id === "evergreen";
-        const duration = getKitDurationSeconds(s.counts, it.id);
-        const outputCount = isFinishedVideoPricing()
-          ? runtimeCount
-          : getKitOutputCount(runtimeCount, duration);
-        const configuration = getPackageScope(it, runtimeCount, sessions);
+        const configuration =
+          getPackageScope(it, runtimeCount, sessions) +
+          (isLongForm
+            ? ""
+            : ` · ${cutMixLabel(getKitCuts(s.counts, it.id, runtimeCount), runtimeCount)}`);
         const included = [
           ...kitAddOns.map((addOn) => addOn.name),
           ...(itemCadence === "monthly" && !studioIncluded
@@ -620,21 +679,11 @@ export function buildReceiptLines(s: CartState): ReceiptLine[] {
           description: `${configuration} · ${it.description}${
             included.length > 0 ? ` · Includes ${included.join(", ")}` : ""
           }`,
-          price:
-            itemCadence === "monthly"
-              ? monthlyPrice(configuredPrice)
-              : offerUnitPrice({
-                  code: s.offerCode,
-                  itemId: it.id,
-                  baseUnitPrice: basePrice,
-                  addOnUnitPrice: addOnTotal,
-                  qty,
-                  selected: oneTimeSelected,
-                }),
+          price: productionTermPrice(basePrice, s.contractMonths) + addOnTotal,
           cadence: itemCadence,
           runtimeLabel: configuration,
-          durationSeconds: isLongForm || isFinishedVideoPricing() ? undefined : duration,
-          outputCount: isLongForm ? undefined : outputCount,
+          durationSeconds: undefined,
+          outputCount: undefined,
           addOnNames: kitAddOns.map((addOn) => addOn.name),
           qty,
           accent: `var(--${g.accent})`,
@@ -649,16 +698,13 @@ export function buildReceiptLines(s: CartState): ReceiptLine[] {
     if (qty > 0) {
       out.push({
         ...a,
-        price:
-          s.cadence === "monthly"
-            ? monthlyPrice(a.price)
-            : offerUnitPrice({
-                code: s.offerCode,
-                itemId: a.id,
-                baseUnitPrice: a.price,
-                qty,
-                selected: oneTimeSelected,
-              }),
+        price: offerUnitPrice({
+          code: s.offerCode,
+          itemId: a.id,
+          baseUnitPrice: a.price,
+          qty,
+          selected: oneTimeSelected,
+        }),
         cadence: s.cadence,
         qty,
         accent: "var(--primary)",

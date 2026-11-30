@@ -93,8 +93,8 @@ function VideoProductionPage() {
               ${SESSION_PRICE} <span>+ ${FINISHED_VIDEO_PRICE}</span>
             </strong>
             <p>
-              Per filming session + per finished video. One session and six videos is $
-              {(SESSION_PRICE + FINISHED_VIDEO_PRICE * 6).toLocaleString()}.
+              Per filming session + per finished minute. One session and one finished minute is $
+              {(SESSION_PRICE + FINISHED_VIDEO_PRICE).toLocaleString()}.
             </p>
           </div>
           <div>

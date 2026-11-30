@@ -43,9 +43,9 @@ const ROWS: { label: string; values: [string, string, string, string] }[] = [
   {
     label: "Pricing Model",
     values: [
-      `${money(SESSION_PRICE)}/session + ${money(FINISHED_VIDEO_PRICE)}/video`,
-      `${money(SESSION_PRICE)}/session + ${money(FINISHED_VIDEO_PRICE)}/video`,
-      `${money(SESSION_PRICE)}/session + ${money(FINISHED_VIDEO_PRICE)}/video`,
+      `${money(SESSION_PRICE)}/session + ${money(FINISHED_VIDEO_PRICE)}/finished min`,
+      `${money(SESSION_PRICE)}/session + ${money(FINISHED_VIDEO_PRICE)}/finished min`,
+      `${money(SESSION_PRICE)}/session + ${money(FINISHED_VIDEO_PRICE)}/finished min`,
       `${money(EVERGREEN_LENGTH_PRICE[5])} / ${money(EVERGREEN_LENGTH_PRICE[10])} / ${money(EVERGREEN_LENGTH_PRICE[15])}`,
     ],
   },
@@ -95,7 +95,7 @@ export function MissionComparison() {
         <div className="rounded-2xl border border-border bg-card p-5 text-center shadow-soft">
           <p className="font-display text-lg font-bold">Finished video</p>
           <p className="text-brand mt-1 font-display text-2xl font-extrabold">
-            {money(FINISHED_VIDEO_PRICE)} / video
+            {money(FINISHED_VIDEO_PRICE)} / finished min
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-5 text-center shadow-soft">

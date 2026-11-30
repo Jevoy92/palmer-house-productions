@@ -1,3 +1,5 @@
+import { useJanuaryCampaign } from "@/hooks/use-january-campaign";
+import { JANUARY_CAMPAIGN, studioJanuaryPrice } from "@/lib/january-campaign";
 import { StudioJourneyList } from "./StudioJourney";
 import { campaignPostEntries } from "@/lib/studio-campaign-posts";
 import * as SettingsTabs from "@radix-ui/react-tabs";
@@ -4927,6 +4929,7 @@ function WorkspaceActivity({ dates }: { dates: string[] }) {
 }
 
 function BillingView() {
+  const { phase: januaryPhase } = useJanuaryCampaign();
   const { session, workspace, subscription } = useStudio();
   const [loadingPlan, setLoadingPlan] = useState<string>("");
   const [purchaseIntent, setPurchaseIntent] = useState<StudioPurchaseIntent | null>(null);
@@ -4971,6 +4974,10 @@ function BillingView() {
       ? subscription.plan
       : "creator";
   const activePlan = studioPlans[activePlanKey];
+  const januaryOfferShown =
+    januaryPhase === "active" &&
+    interval === "month" &&
+    !["active", "past_due", "canceled"].includes(subscription?.status ?? "");
   const expoOfferShown =
     expoLive &&
     interval === "month" &&
@@ -5077,6 +5084,17 @@ function BillingView() {
           active={subscription.status === "active"}
         />
       )}
+      {januaryOfferShown && (
+        <div className="studio-card mt-6">
+          <p className="font-bold">Cyber Week · 20% off your first 3 monthly payments</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Guided $399.20/month, then $499. Partner $959.20/month, then $1,199. Applies to this
+            workspace’s first paid membership only; eligibility is verified at checkout. Open
+            checkout by {JANUARY_CAMPAIGN.deadlineLabel} and finish within 30 minutes. No annual
+            plans or discount stacking. Cancel before renewal.
+          </p>
+        </div>
+      )}
       {expoOfferShown && (
         <div className="mt-6 grid gap-4 rounded-[1.25rem] border border-border bg-white p-5 md:grid-cols-2">
           <div>
@@ -5131,7 +5149,12 @@ function BillingView() {
               {plan.name}
             </p>
             <p className="mt-5 text-4xl font-extrabold">
-              {key === "creator" && expoOfferShown ? (
+              {januaryOfferShown && key !== "creator" ? (
+                <>
+                  ${studioJanuaryPrice(plan.price)}
+                  <span className="text-sm font-medium text-muted-foreground"> / month</span>
+                </>
+              ) : key === "creator" && expoOfferShown ? (
                 <>
                   ${expoCampaign.offers[boothCode ? "booth" : "public"].monthly}
                   <span className="text-sm font-medium text-muted-foreground">
@@ -5146,6 +5169,11 @@ function BillingView() {
                 </>
               )}
             </p>
+            {januaryOfferShown && key !== "creator" && (
+              <p className="mt-1 text-xs font-bold">
+                First 3 monthly payments if eligible, then ${plan.price}/month.
+              </p>
+            )}
             {key === "creator" && expoOfferShown ? (
               <p className="mt-1 text-xs font-bold text-evergreen">
                 First 3 months, then ${plan.price}/month

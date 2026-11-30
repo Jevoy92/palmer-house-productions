@@ -2458,3 +2458,95 @@
     padding-inline: 20px;
   }
 }
+
+.pc-contract-picker {
+  margin: 1.75rem 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.pc-contract-picker legend {
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+.pc-contract-picker > p {
+  margin: 0.5rem 0 1rem;
+  color: var(--muted-foreground);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+.pc-contract-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.pc-contract-options label {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.pc-contract-options label[data-selected="true"] {
+  background: var(--muted);
+  outline: 2px solid var(--foreground);
+  outline-offset: -2px;
+}
+.pc-contract-options input {
+  align-self: flex-start;
+  accent-color: #7551a8;
+}
+.pc-contract-options strong {
+  font-size: 1rem;
+}
+.pc-contract-options span,
+.pc-contract-picker > small {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+.pc-contract-picker > small {
+  display: block;
+  margin-top: 0.8rem;
+}
+.pc-cut-picker {
+  margin: 1.2rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  min-width: 0;
+}
+.pc-cut-picker legend {
+  padding: 0 0.35rem;
+  font-weight: 700;
+}
+.pc-cut-picker p {
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+  line-height: 1.55;
+}
+.pc-cut-picker details {
+  margin-top: 0.8rem;
+}
+.pc-cut-picker summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0.5rem 0;
+}
+.pc-contract-summary {
+  padding: 1.25rem;
+  background: var(--muted);
+  border-radius: 12px;
+  margin: 1rem 0;
+  font-size: 0.85rem;
+  line-height: 1.8;
+}
+.pc-contract-summary small {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  display: block;
+  margin-top: 0.5rem;
+}

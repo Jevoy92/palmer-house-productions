@@ -25,6 +25,7 @@ import { Route as IntegrationsRouteImport } from './routes/integrations'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as MeetThePalsRouteImport } from './routes/meet-the-pals'
 import { Route as MembershipRouteImport } from './routes/membership'
+import { Route as NewYearRouteImport } from './routes/new-year'
 import { Route as OffersRouteImport } from './routes/offers'
 import { Route as PalsRouteImport } from './routes/pals'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -174,6 +175,11 @@ const MeetThePalsRoute = MeetThePalsRouteImport.update({
 const MembershipRoute = MembershipRouteImport.update({
   id: '/membership',
   path: '/membership',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewYearRoute = NewYearRouteImport.update({
+  id: '/new-year',
+  path: '/new-year',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OffersRoute = OffersRouteImport.update({
@@ -553,6 +559,7 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/meet-the-pals': typeof MeetThePalsRoute
   '/membership': typeof MembershipRouteWithChildren
+  '/new-year': typeof NewYearRoute
   '/offers': typeof OffersRoute
   '/pals': typeof PalsRoute
   '/pricing': typeof PricingRoute
@@ -641,6 +648,7 @@ export interface FileRoutesByTo {
   '/mcp': typeof McpRoute
   '/meet-the-pals': typeof MeetThePalsRoute
   '/membership': typeof MembershipRouteWithChildren
+  '/new-year': typeof NewYearRoute
   '/offers': typeof OffersRoute
   '/pals': typeof PalsRoute
   '/pricing': typeof PricingRoute
@@ -729,6 +737,7 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/meet-the-pals': typeof MeetThePalsRoute
   '/membership': typeof MembershipRouteWithChildren
+  '/new-year': typeof NewYearRoute
   '/offers': typeof OffersRoute
   '/pals': typeof PalsRoute
   '/pricing': typeof PricingRoute
@@ -819,6 +828,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/meet-the-pals'
     | '/membership'
+    | '/new-year'
     | '/offers'
     | '/pals'
     | '/pricing'
@@ -907,6 +917,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/meet-the-pals'
     | '/membership'
+    | '/new-year'
     | '/offers'
     | '/pals'
     | '/pricing'
@@ -994,6 +1005,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/meet-the-pals'
     | '/membership'
+    | '/new-year'
     | '/offers'
     | '/pals'
     | '/pricing'
@@ -1083,6 +1095,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   MeetThePalsRoute: typeof MeetThePalsRoute
   MembershipRoute: typeof MembershipRouteWithChildren
+  NewYearRoute: typeof NewYearRoute
   OffersRoute: typeof OffersRoute
   PalsRoute: typeof PalsRoute
   PricingRoute: typeof PricingRoute
@@ -1244,6 +1257,13 @@ declare module '@tanstack/react-router' {
       path: '/membership'
       fullPath: '/membership'
       preLoaderRoute: typeof MembershipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/new-year': {
+      id: '/new-year'
+      path: '/new-year'
+      fullPath: '/new-year'
+      preLoaderRoute: typeof NewYearRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/offers': {
@@ -1822,6 +1842,7 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   MeetThePalsRoute: MeetThePalsRoute,
   MembershipRoute: MembershipRouteWithChildren,
+  NewYearRoute: NewYearRoute,
   OffersRoute: OffersRoute,
   PalsRoute: PalsRoute,
   PricingRoute: PricingRoute,

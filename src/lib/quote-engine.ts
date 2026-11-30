@@ -1,4 +1,11 @@
 import {
+  isProductionContractTerm,
+  productionTermPrice,
+  validCutMix,
+  type CutMix,
+  type ProductionContractTerm,
+} from "./production-contracts";
+import {
   ADD_ONS,
   DIY_DOWNLOADS,
   PACKAGE_PRICING_BASIS,
@@ -12,11 +19,10 @@ import {
 import {
   buildReceiptLines,
   cartSubtotal,
-  getKitCadence,
   getKitDurationSeconds,
+  getKitCuts,
   getKitSessionCount,
   kitAddOnCountKey,
-  monthlyPrice,
   normalizeCartState,
   type CartState,
   type PurchaseCadence,
@@ -25,6 +31,8 @@ import {
 import { offerUnitPrice, type OfferCode } from "./offer-catalog";
 
 export type CheckoutConfiguration = {
+  contractMonths?: ProductionContractTerm;
+  cuts?: CutMix;
   id: string;
   qty: number;
   count?: number;
@@ -47,6 +55,7 @@ export type QuoteCustomer = {
 };
 
 export type QuoteSnapshot = {
+  contractMonths?: import("./production-contracts").ProductionContractTerm;
   reference: string;
   items: CheckoutConfiguration[];
   offerCode?: OfferCode;
@@ -70,9 +79,14 @@ export function cartToCheckoutItems(input: CartState): CheckoutConfiguration[] {
         qty,
         count: cart.counts[id] ?? pkg.editable!.defaultCount,
         sessions: getKitSessionCount(cart.counts, id),
+        cuts:
+          pkg.lane === "evergreen"
+            ? undefined
+            : getKitCuts(cart.counts, id, cart.counts[id] ?? pkg.editable!.defaultCount),
         durationSeconds:
           pkg.lane === "evergreen" ? undefined : getKitDurationSeconds(cart.counts, id),
-        cadence: getKitCadence(cart.counts, id, cart.cadence),
+        cadence: "monthly",
+        contractMonths: cart.contractMonths,
         addOnIds: ADD_ONS.filter(
           (a) =>
             cart.counts[kitAddOnCountKey(id, a.id)] &&
@@ -111,6 +125,7 @@ export function buildQuoteSnapshot({
   const items = cartToCheckoutItems(normalized);
   return {
     reference,
+    contractMonths: normalized.contractMonths,
     items,
     offerCode: normalized.offerCode,
     pricingBasis: PACKAGE_PRICING_BASIS,
@@ -118,7 +133,7 @@ export function buildQuoteSnapshot({
     deposit:
       Math.round(
         lines.reduce(
-          (sum, line) => sum + line.price * line.qty * (diyIds.has(line.id) ? 1 : 0.1),
+          (sum, line) => sum + line.price * line.qty * (diyIds.has(line.id) ? 1 : 0.5),
           0,
         ) * 100,
       ) / 100,
@@ -153,8 +168,8 @@ export function priceCheckoutItems(
 ): PricedCheckoutLine[] {
   if (!Array.isArray(items) || items.length < 1 || items.length > 30)
     throw new Error("Choose 1–30 catalog items.");
-  const seen = new Set<string>();
   const selected = selectedMapFromItems(items.filter((item) => item.cadence === "one-time"));
+  const seen = new Set<string>();
   return items.map((input) => {
     const item = getItemById(input.id);
     if (!item || item.id !== input.id)
@@ -190,6 +205,8 @@ export function priceCheckoutItems(
     if (pkg?.lane === "evergreen" && input.durationSeconds !== undefined)
       throw new Error("Episode runtime is configured in five-minute blocks.");
     const config = pkg ? validatePackageConfiguration(pkg, input.count, input.sessions) : undefined;
+    if (input.cuts && (!pkg || pkg.lane === "evergreen" || !validCutMix(input.cuts, config!.count)))
+      throw new Error("Cut mix exceeds the selected finished runtime or is invalid.");
     const addOns = input.addOnIds.map((id) => {
       const addOn = ADD_ONS.find((a) => a.id === id);
       if (!addOn || !pkg || (addOn.applicablePals && !addOn.applicablePals.includes(pkg.lane)))
@@ -198,20 +215,28 @@ export function priceCheckoutItems(
     });
     const basePrice = pkg ? computePackagePrice(pkg, config!.count, config!.sessions) : item.price;
     const addOnPrice = addOns.reduce((sum, a) => sum + a.price, 0);
-    const unitPrice =
-      input.cadence === "monthly"
-        ? monthlyPrice(basePrice + addOnPrice)
-        : offerUnitPrice({
-            code: offerCode,
-            itemId: item.id,
-            baseUnitPrice: basePrice,
-            addOnUnitPrice: addOnPrice,
-            qty: input.qty,
-            selected,
-          });
+    if (
+      input.contractMonths !== undefined &&
+      (!pkg || !isProductionContractTerm(input.contractMonths))
+    )
+      throw new Error("Invalid production contract term.");
+    const unitPrice = pkg
+      ? productionTermPrice(basePrice, input.contractMonths) + addOnPrice
+      : offerUnitPrice({
+          code: offerCode,
+          itemId: item.id,
+          baseUnitPrice: basePrice,
+          addOnUnitPrice: addOnPrice,
+          qty: input.qty,
+          selected,
+        });
     const scope = [
       pkg ? getPackageScope(pkg, config!.count, config!.sessions) : "",
-      input.cadence === "monthly" ? "Monthly" : "One-time",
+      pkg
+        ? `Monthly production${input.contractMonths ? ` · ${input.contractMonths}-month contract` : " · contract term to choose"}`
+        : input.cadence === "monthly"
+          ? "Monthly"
+          : "One-time",
       addOns.length ? `Add-ons: ${addOns.map((a) => a.name).join(", ")}` : "",
     ]
       .filter(Boolean)

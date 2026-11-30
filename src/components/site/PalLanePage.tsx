@@ -48,7 +48,7 @@ const laneCopy: Record<
     faqs: [
       {
         q: "Can I choose how many social videos we make?",
-        a: "Yes. Choose the number of finished videos on the package page. We agree on length, framing, and topics before filming.",
+        a: "Yes. Choose your finished runtime, then split it into 15-, 30- or 60-second cuts or an agreed mix. We confirm framing and topics before filming.",
       },
       {
         q: "Do you help with hooks and scripts?",
@@ -146,7 +146,7 @@ function laneStats(accent: PalAccent): Stat[] {
   return [
     { value: SESSION_PRICE, prefix: "$", label: "per production session", lane: accent },
     { value: 2, suffix: " hrs", label: "on-location filming per session", lane: accent },
-    { value: FINISHED_VIDEO_PRICE, prefix: "$", label: "per finished video", lane: accent },
+    { value: FINISHED_VIDEO_PRICE, prefix: "$", label: "per finished minute", lane: accent },
     {
       value: groupPackageCount(accent),
       label: groupPackageCount(accent) === 1 ? "package in this lane" : "packages in this lane",
@@ -254,19 +254,19 @@ export function PalLanePage({ accent }: { accent: PalAccent }) {
         title={
           accent === "evergreen"
             ? "One episode. Room for the detail."
-            : "One session, plus your finished videos."
+            : "A session, plus your finished runtime."
         }
         subtitle={
           accent === "evergreen"
             ? "Educational episodes use length-based pricing, with filming and editing included."
-            : "A filming session plus the finished videos you choose. We confirm scope, tax, and travel in your quote."
+            : "A filming session plus the finished minutes you choose, within a 3-, 6- or 12-month contract. We confirm scope, tax, and travel in your quote."
         }
         lane={accent}
       >
         <StatBand stats={laneStats(accent)} />
         <div className="mt-12">
           <IncludedPanel
-            title="Included in every production, one-time or monthly."
+            title="Included throughout your production partnership."
             items={BASE_INCLUDED}
             lane={accent}
             glyph={laneInfo.glyph}

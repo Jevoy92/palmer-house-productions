@@ -59,7 +59,9 @@ export function packageEstimate(cart: CartState, item: PackageItem, draft: Packa
       : getPackageScope(item, config.count, config.sessions),
     ...(line.cadence === "monthly" ? ["Monthly"] : []),
     ...(extras.length ? [`Includes ${extras.map((extra) => extra.name).join(", ")}`] : []),
-    ...(line.cadence !== "monthly" && line.price < undiscounted ? ["Offer applied"] : []),
+    ...(cart.contractMonths
+      ? [`${cart.contractMonths}-month contract`]
+      : ["Choose a 3-, 6- or 12-month term"]),
   ].join(" · ");
   return { cart: projected, line, total: line.price * line.qty, scope, undiscounted };
 }

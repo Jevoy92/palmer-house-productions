@@ -18,6 +18,7 @@ const CheckoutInput = z.object({
       z.object({
         id: z.string().min(1).max(100),
         qty: z.number().int().min(1).max(20),
+        contractMonths: z.union([z.literal(3), z.literal(6), z.literal(12)]).optional(),
         count: z.number().int().min(0).max(20).optional(),
         sessions: z.number().int().min(0).max(4).optional(),
         durationSeconds: z.union([z.literal(15), z.literal(30), z.literal(60)]).optional(),

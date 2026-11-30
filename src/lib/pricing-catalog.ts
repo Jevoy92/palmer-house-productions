@@ -7,17 +7,20 @@ import raquel from "@/assets/pals-optimized/raquel.webp";
 // Approved production pricing. Legacy edited-minute constants remain exported
 // for standalone editing products and historical cart migration.
 // =============================================================================
-export type PackagePricingBasis = "edited-minute" | "finished-video";
-/** Approved production pricing: sessions plus finished videos; episode bundles for Evergreen. */
-export const PACKAGE_PRICING_BASIS = "finished-video" as PackagePricingBasis;
-export const FINISHED_VIDEO_PRICE = 150;
+export type PackagePricingBasis = "edited-minute" | "finished-video" | "runtime-contract-v1";
+/** Approved November 30: session fee plus finished runtime, within a production contract. */
+export const PACKAGE_PRICING_BASIS = "runtime-contract-v1" as PackagePricingBasis;
+export const FINISHED_MINUTE_PRICE = 150;
+/** Compatibility alias; new pricing is per finished minute, never per cut. */
+export const FINISHED_VIDEO_PRICE = FINISHED_MINUTE_PRICE;
 export const MAX_PACKAGE_SESSIONS = 4;
 export function isFinishedVideoPricing(): boolean {
   return PACKAGE_PRICING_BASIS === "finished-video";
 }
 export const SESSION_PRICE = 450;
-export const INCLUDED_EDITED_MINUTES_PER_SESSION = 1;
-export const SAME_SESSION_ADDITIONAL_MINUTE_PRICE = 100;
+export const MINIMUM_EDITED_MINUTES_PER_SESSION = 1;
+export const INCLUDED_EDITED_MINUTES_PER_SESSION = 0;
+export const SAME_SESSION_ADDITIONAL_MINUTE_PRICE = FINISHED_MINUTE_PRICE;
 export const STANDALONE_EDITED_MINUTE_PRICE = 150;
 /** Backwards-compatible alias for standalone à-la-carte output. */
 export const ADDITIONAL_VIDEO_PRICE = STANDALONE_EDITED_MINUTE_PRICE;
@@ -250,7 +253,7 @@ export type PalGroup = {
   defaults: GroupDefaults;
 };
 
-/** Build a session mission where each session includes one edited minute. */
+/** Every session requires at least one paid finished minute; cut count does not change pricing. */
 const sessionPack = (sessions: number, editedMinutes: number) => {
   const fixedBase = sessions * SESSION_PRICE;
   const includedCount = isFinishedVideoPricing()
@@ -270,7 +273,7 @@ const sessionPack = (sessions: number, editedMinutes: number) => {
       unitPrice,
       unitPriceLabel: isFinishedVideoPricing()
         ? `$${unitPrice} per finished video`
-        : `${includedCount} min included · + $${unitPrice} per added min`,
+        : `$${unitPrice} per finished minute`,
       includedCount,
       defaultCount: editedMinutes,
       min: Math.max(1, includedCount),
@@ -322,7 +325,9 @@ export const BASE_INCLUDED = [
   "Pre-shoot planning, script help & wardrobe guidance",
   ...(isFinishedVideoPricing()
     ? []
-    : ["1 edited minute included per session — split into 60s, 2×30s, or 4×15s"]),
+    : [
+        "1 finished-minute minimum per session, billed separately — split into 60s, 2×30s, 4×15s or a mix",
+      ]),
   "Professional editing, color & sound mix",
   "Professional lighting & broadcast-grade audio",
 ];
@@ -517,7 +522,7 @@ export const PAL_GROUPS: PalGroup[] = [
         tags: {
           problems: ["social-visibility", "consistent-content", "leads"],
         },
-        ...sessionPack(1, 6),
+        ...sessionPack(1, 1),
       },
     ],
   },
@@ -559,7 +564,7 @@ export const PAL_GROUPS: PalGroup[] = [
         tags: {
           problems: ["look-premium", "trust", "leads"],
         },
-        ...sessionPack(1, 4),
+        ...sessionPack(1, 1),
       },
       {
         id: "product-demos",
@@ -582,7 +587,7 @@ export const PAL_GROUPS: PalGroup[] = [
         tags: {
           problems: ["explain-offer", "educate-customers"],
         },
-        ...sessionPack(1, 4),
+        ...sessionPack(1, 1),
       },
       {
         id: "customer-stories",
@@ -606,7 +611,7 @@ export const PAL_GROUPS: PalGroup[] = [
         tags: {
           problems: ["trust", "improve-sales"],
         },
-        ...sessionPack(1, 4),
+        ...sessionPack(1, 1),
       },
       {
         id: "employee-spotlights",
@@ -628,7 +633,7 @@ export const PAL_GROUPS: PalGroup[] = [
         tags: {
           problems: ["improve-hiring", "trust"],
         },
-        ...sessionPack(1, 4),
+        ...sessionPack(1, 1),
       },
     ],
   },
@@ -669,7 +674,7 @@ export const PAL_GROUPS: PalGroup[] = [
         tags: {
           problems: ["shorten-onboarding", "train-employees"],
         },
-        ...sessionPack(1, 6),
+        ...sessionPack(1, 1),
       },
       {
         id: "safety-training",
@@ -691,7 +696,7 @@ export const PAL_GROUPS: PalGroup[] = [
         tags: {
           problems: ["train-employees", "clarify-process"],
         },
-        ...sessionPack(1, 6),
+        ...sessionPack(1, 1),
       },
       {
         id: "sales-training",
@@ -714,7 +719,7 @@ export const PAL_GROUPS: PalGroup[] = [
         tags: {
           problems: ["improve-sales", "train-employees"],
         },
-        ...sessionPack(1, 6),
+        ...sessionPack(1, 1),
       },
       {
         id: "video-sops",
@@ -736,7 +741,7 @@ export const PAL_GROUPS: PalGroup[] = [
         tags: {
           problems: ["reduce-repetition", "clarify-process", "replace-meetings"],
         },
-        ...sessionPack(1, 8),
+        ...sessionPack(1, 1),
       },
     ],
   },
@@ -958,7 +963,7 @@ export function normalizePackageConfiguration(
       ? 0
       : isFinishedVideoPricing()
         ? 1
-        : filmingSessions * INCLUDED_EDITED_MINUTES_PER_SESSION;
+        : filmingSessions * MINIMUM_EDITED_MINUTES_PER_SESSION;
   return {
     count: Math.max(
       minimum,

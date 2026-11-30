@@ -158,7 +158,7 @@ function packageScope(itemId: string, compact = false) {
   if (!item) return "Scope confirmed with your quote";
   if (compact && item.lane !== "evergreen") {
     const count = item.editable?.defaultCount ?? 1;
-    return `${count} ${count === 1 ? "finished video" : "finished videos"}`;
+    return `${count} ${count === 1 ? "finished minute" : "finished minutes"}`;
   }
   return getPackageScope(item);
 }

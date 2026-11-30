@@ -2023,6 +2023,47 @@ export type Database = {
           },
         ]
       }
+      studio_mobile_operations: {
+        Row: {
+          actor_id: string
+          created_at: string
+          finished_at: string | null
+          input_hash: string
+          request_id: string
+          result: Json | null
+          state: string
+          workspace_id: string
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          finished_at?: string | null
+          input_hash: string
+          request_id: string
+          result?: Json | null
+          state?: string
+          workspace_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          finished_at?: string | null
+          input_hash?: string
+          request_id?: string
+          result?: Json | null
+          state?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_mobile_operations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       studio_pal_profiles: {
         Row: {
           avatar_path: string | null
@@ -3027,6 +3068,15 @@ export type Database = {
           interval_key: string
           plan_key: string
           target_workspace_id: string
+        }
+        Returns: Json
+      }
+      claim_studio_mobile_operation: {
+        Args: {
+          actor: string
+          input_hash: string
+          request_key: string
+          wid: string
         }
         Returns: Json
       }

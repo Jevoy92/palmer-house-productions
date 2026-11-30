@@ -139,6 +139,7 @@ import { platformInfo } from "./PlatformIcons";
 import { AssetIllustration } from "./AssetIllustration";
 import { GuidedText, GuidedList, GuidedTags, GuidedSelect } from "./GuidedField";
 import { brandSuggestions } from "@/lib/brand-suggestions";
+import { CyberWeekClock } from "@/components/site/CyberCountdown";
 
 type Campaign = Tables<"campaigns">;
 type Asset = Tables<"campaign_assets">;
@@ -5086,7 +5087,10 @@ function BillingView() {
       )}
       {januaryOfferShown && (
         <div className="studio-card mt-6">
-          <p className="font-bold">Cyber Week · 20% off your first 3 monthly payments</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="font-bold">Cyber Week · 20% off your first 3 monthly payments</p>
+            <CyberWeekClock />
+          </div>
           <p className="mt-2 text-sm text-muted-foreground">
             Guided $399.20/month, then $499. Partner $959.20/month, then $1,199. Applies to this
             workspace’s first paid membership only; eligibility is verified at checkout. Open

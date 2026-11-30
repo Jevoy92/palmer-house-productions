@@ -14,7 +14,14 @@ export function januaryTimeRemaining(now = Date.now()) {
     days: Math.floor(seconds / 86400),
     hours: Math.floor(seconds / 3600) % 24,
     minutes: Math.floor(seconds / 60) % 60,
+    seconds: seconds % 60,
   };
+}
+/** Share of the campaign window that has passed, 0 to 1. */
+export function januaryCampaignProgress(now = Date.now()): number {
+  const start = Date.parse(JANUARY_CAMPAIGN.startsAt);
+  const end = Date.parse(JANUARY_CAMPAIGN.endsAt);
+  return Math.min(1, Math.max(0, (now - start) / (end - start)));
 }
 
 export const STUDIO_JANUARY_INTRO = {

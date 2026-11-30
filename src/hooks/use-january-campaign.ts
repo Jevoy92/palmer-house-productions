@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { januaryCampaignPhase, januaryTimeRemaining } from "@/lib/january-campaign";
+import { januaryCampaignPhase, januaryCampaignProgress, januaryTimeRemaining } from "@/lib/january-campaign";
 export function useJanuaryCampaign() {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
@@ -15,5 +15,6 @@ export function useJanuaryCampaign() {
   return {
     phase: now === null ? null : januaryCampaignPhase(now),
     remaining: now === null ? null : januaryTimeRemaining(now),
+    progress: now === null ? 0 : januaryCampaignProgress(now),
   };
 }

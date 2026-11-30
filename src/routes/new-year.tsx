@@ -19,10 +19,11 @@ import { rememberStudioIntent } from "@/lib/public-journey";
 import { createSeo } from "@/lib/seo";
 import founder from "@/assets/work/NonProfit-poster.jpg";
 import market from "@/assets/work/FarmersMarket-poster.jpg";
+import { CyberCountdown } from "@/components/site/CyberCountdown";
 import "@/components/site/january-campaign.css";
 
 function NewYearPage() {
-  const { phase, remaining } = useJanuaryCampaign();
+  const { phase, remaining, progress } = useJanuaryCampaign();
   const [term, setTerm] = useState<ProductionContractTerm>(3);
   const navigate = useNavigate();
   const standard = SESSION_PRICE + FINISHED_MINUTE_PRICE;
@@ -92,17 +93,26 @@ function NewYearPage() {
             </Link>
           </div>
         </section>
-        <section className="ny-deadline" aria-label="January campaign deadline">
-          <div>
-            <p className="ny-kicker">
-              {phase === "ended"
-                ? "THE CYBER WEEK WINDOW HAS CLOSED"
-                : "START THE CONVERSATION THIS WEEK"}
+        <section
+          className={phase === "ended" ? "cy-stage cy-stage--ended" : "cy-stage"}
+          aria-label="Cyber Week offer deadline"
+        >
+          <div className="cy-stage-head">
+            <p className="cy-prompt">
+              <span className="cy-type">
+                {phase === "ended"
+                  ? "> THE CYBER WEEK WINDOW HAS CLOSED"
+                  : "> REQUESTS CLOSE DEC 6 · 11:59 PM PACIFIC"}
+              </span>
             </p>
+            <div className="cy-big" aria-hidden="true">
+              <span className="cy-big-shadow">{phase === "ended" ? "CLOSED" : "20%"}</span>
+              <span className="cy-big-main">{phase === "ended" ? "CLOSED" : "20%"}</span>
+            </div>
             <h2>
               {phase === "ended"
                 ? "Let’s plan your next production."
-                : "January starts with a plan."}
+                : "Off your January production plan. One week only."}
             </h2>
             <p>
               {phase === "ended"
@@ -110,26 +120,30 @@ function NewYearPage() {
                 : `Send your January request by ${JANUARY_CAMPAIGN.deadlineLabel}. Dates are confirmed with our team.`}
             </p>
           </div>
-          {phase === "active" && remaining ? (
-            <div
-              className="ny-countdown"
-              aria-label={`Requests close ${JANUARY_CAMPAIGN.deadlineLabel}`}
-            >
-              <div aria-hidden="true">
-                <strong>{String(remaining.days).padStart(2, "0")}</strong>
-                <span>days</span>
-              </div>
-              <div aria-hidden="true">
-                <strong>{String(remaining.hours).padStart(2, "0")}</strong>
-                <span>hours</span>
-              </div>
-              <div aria-hidden="true">
-                <strong>{String(remaining.minutes).padStart(2, "0")}</strong>
-                <span>minutes</span>
-              </div>
+          {phase === "ended" ? (
+            <div className="cy-stage-actions">
+              <a className="ny-primary" href="#production">
+                See production plans <ArrowRight size={18} />
+              </a>
             </div>
           ) : (
-            <CalendarDays size={40} aria-hidden="true" />
+            <div className="cy-stage-clock">
+              <CyberCountdown remaining={remaining} />
+              <div className="cy-rail" aria-hidden="true">
+                <span style={{ transform: `scaleX(${progress})` }} />
+              </div>
+              <p className="cy-rail-label">
+                {Math.round(progress * 100)}% OF CYBER WEEK GONE
+              </p>
+              <div className="cy-stage-actions">
+                <a className="ny-primary" href="#production">
+                  Plan my January production <ArrowRight size={18} />
+                </a>
+                <a className="ny-text-link" href="#studio">
+                  See Studio offer <ArrowUpRight size={17} />
+                </a>
+              </div>
+            </div>
           )}
         </section>
         <section id="production" className="ny-section">

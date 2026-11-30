@@ -16,6 +16,7 @@ import { laneVar } from "@/lib/pal-lanes";
 import type { PalAccent } from "@/lib/pricing-catalog";
 import { studioAdvisoryOffer, studioConsultingOffer, studioPlans } from "@/lib/studio-model";
 import { rememberStudioIntent } from "@/lib/public-journey";
+import { CyberWeekClock } from "@/components/site/CyberCountdown";
 import { createSeo, faqSchema, jsonLdScript, schemaGraph } from "@/lib/seo";
 
 const BILLING_INTERVALS = ["month", "year"] as const;
@@ -145,7 +146,12 @@ function PricingPage() {
         </div>
 
         {phase === "active" && (
-          <p className="mx-auto mt-8 max-w-3xl text-center text-sm leading-relaxed">
+          <div className="mx-auto mt-8 flex justify-center">
+            <CyberWeekClock />
+          </div>
+        )}
+        {phase === "active" && (
+          <p className="mx-auto mt-3 max-w-3xl text-center text-sm leading-relaxed">
             Cyber Week: 20% off the first 3 monthly payments on a workspace’s first paid Guided or
             Partner membership. Choose monthly billing. Open checkout by{" "}
             {JANUARY_CAMPAIGN.deadlineLabel}; complete within 30 minutes. Existing memberships and

@@ -14,7 +14,7 @@ test("campaign uses one Pacific deadline and never restarts an expired timer", (
   assert.equal(januaryCampaignPhase(start), "active");
   assert.equal(januaryCampaignPhase(end - 1), "active");
   assert.equal(januaryCampaignPhase(end), "ended");
-  assert.deepEqual(januaryTimeRemaining(end + 86400000), { days: 0, hours: 0, minutes: 0 });
+  assert.deepEqual(januaryTimeRemaining(end + 86400000), { days: 0, hours: 0, minutes: 0, seconds: 0 });
 });
 test("Studio intro excludes annual, entry, repeat memberships and out-of-window requests", () => {
   for (const plan of ["business", "partner"]) {

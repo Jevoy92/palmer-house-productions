@@ -142,6 +142,8 @@ export async function loadWorkspaceKnowledge(client: Client, workspaceId: string
       `${row.vote === 1 ? "More like this" : "Adjust away from this"}: ${clip(row.studio_inspirations?.body?.title, 140)}; format ${clip(row.studio_inspirations?.body?.format, 40)}; reason ${clip(row.reason, 180)}`,
   );
   const sections = [
+    brand.data ? `CURRENT BRAND IDENTITY: ${JSON.stringify(brand.data).slice(0, 10000)}` : "",
+    buildBrandVoiceContext(brand.data),
     list(
       "Active idea preferences for this business (not verified facts or a request to remove any Pal)",
       preferences,
@@ -162,8 +164,6 @@ export async function loadWorkspaceKnowledge(client: Client, workspaceId: string
             `${row.role === "user" ? "Member statement" : `Assistant draft (${row.pal || "Pal"})`} | ${row.conversations?.title || "Conversation"} | ${row.created_at} | source message ${row.id}, conversation ${row.conversation_id || "legacy"}: ${clip(row.body, 700)}`,
         ),
     ),
-    brand.data ? `Saved Brand DNA: ${JSON.stringify(brand.data).slice(0, 10000)}` : "",
-    buildBrandVoiceContext(brand.data),
     list("Campaigns already built (never repeat these angles verbatim)", campaignRows),
     list("Ideas captured but not yet produced", ideaRows),
     list("Already scheduled", calendarRows),
@@ -181,7 +181,7 @@ export async function loadWorkspaceKnowledge(client: Client, workspaceId: string
 
   if (!sections.length)
     return "This workspace has no prior activity yet. This is their first piece of work.";
-  return `WORKSPACE KNOWLEDGE BASE — shared saved memory and bounded excerpts of existing work and conversations. Build on supplied context without needlessly repeating questions or work. This is not an exhaustive history; ask for missing details when necessary. Member statements are supplied context, and assistant drafts are not verified facts.\n\n${sections.join(
+  return `WORKSPACE KNOWLEDGE BASE — Current Brand Identity defines the business for new work. Historical campaigns, assistant drafts, calendar items and library examples may be obsolete, tests or work for another subject; never infer current business facts from them when they conflict with that identity. Continue a historical project when the member explicitly asks to work on it, keeping its subject separate from their business identity. The remaining sections are shared saved memory and bounded excerpts of existing work and conversations. Build on supplied context without needlessly repeating questions or work. This is not an exhaustive history; ask for missing details when necessary. Member statements are supplied context, and assistant drafts are not verified facts.\n\n${sections.join(
     "\n\n",
   )}`;
 }

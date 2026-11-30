@@ -212,7 +212,7 @@ export type StudioContextValue = {
     },
   ) => Promise<void>;
   saveProfile: (values: Partial<Profile>) => Promise<void>;
-  saveBrand: (values: Partial<Brand>) => Promise<void>;
+  saveBrand: (values: Partial<Brand>, expectedUpdatedAt?: string) => Promise<Brand>;
   saveSettings: (values: Partial<Settings>) => Promise<void>;
   createIdea: (values: {
     body: string;
@@ -432,7 +432,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadWorkspace = useCallback(
-    async (activeSession: Session | null) => {
+    async (activeSession: Session | null, background = false) => {
       const request = ++loadRequest.current;
       setLoadError(null);
       if (
@@ -474,7 +474,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setLoading(false);
         return;
       }
-      setLoading(true);
+      if (!background) setLoading(true);
       try {
         const userId = activeSession.user.id;
         const [profileResult, membershipResult] = await Promise.all([
@@ -675,7 +675,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       });
   }, [session, workspace, loading, loadRecoveryFor]);
 
-  const refresh = useCallback(async () => loadWorkspace(session), [loadWorkspace, session]);
+  const refresh = useCallback(async () => loadWorkspace(session, true), [loadWorkspace, session]);
   const retryWorkspace = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -783,7 +783,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             description: brandProfile.description || "",
             personal_interests: brandProfile.personalInterests || [],
             personal_story: brandProfile.personalStory || "",
-            brand_details: { initial_problem: brandProfile.initialProblem },
+            brand_details: {
+              initial_problem: brandProfile.initialProblem,
+              onboarding_research: {
+                status: "pending",
+                requestId: crypto.randomUUID(),
+                query: (
+                  brandProfile.website ||
+                  `${name} ${brandProfile.industry || ""} ${brandProfile.description || ""}`
+                )
+                  .trim()
+                  .slice(0, 500),
+              },
+            },
           })
           .eq("workspace_id", created.data.id);
         if (brandUpdate.error) throw new Error(brandUpdate.error.message);
@@ -812,16 +824,38 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (result.error) throw result.error;
     setProfile(result.data);
   }
-  async function saveBrand(values: Partial<Brand>) {
+  async function saveBrand(values: Partial<Brand>, expectedUpdatedAt?: string) {
     if (!workspace) throw new Error("Create a workspace first.");
+    const latest = await supabase
+      .from("brand_profiles")
+      .select("brand_details,colors,fonts,updated_at")
+      .eq("workspace_id", workspace.id)
+      .single();
+    if (latest.error) throw new Error("Your Brand Identity could not load. Please retry.");
+    if (expectedUpdatedAt && latest.data.updated_at !== expectedUpdatedAt)
+      throw new Error(
+        "Brand Identity changed on another device. Your edits are still here; reopen the latest version before saving.",
+      );
+    const patch = { ...values };
+    for (const key of ["brand_details", "colors", "fonts"] as const) {
+      const old = latest.data[key],
+        next = values[key];
+      if (next && typeof next === "object" && !Array.isArray(next))
+        patch[key] = {
+          ...(old && typeof old === "object" && !Array.isArray(old) ? old : {}),
+          ...next,
+        };
+    }
     const result = await supabase
       .from("brand_profiles")
-      .update(values)
+      .update(patch)
       .eq("workspace_id", workspace.id)
+      .eq("updated_at", latest.data.updated_at)
       .select()
       .single();
     if (result.error) throw result.error;
     setBrand(result.data);
+    return result.data;
   }
   async function saveSettings(values: Partial<Settings>) {
     if (!workspace) throw new Error("Create a workspace first.");

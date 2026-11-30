@@ -160,12 +160,21 @@ export function StudioInspirationProvider({ children }: { children: ReactNode })
     };
   }, [scope, load, refresh]);
   const kickoff = useRef("");
+  const researching =
+    (brand?.brand_details as { onboarding_research?: { status?: string } })?.onboarding_research
+      ?.status === "pending";
   useEffect(() => {
-    if (scope && brand?.business_name && brand?.description && kickoff.current !== scope) {
+    if (
+      !researching &&
+      scope &&
+      brand?.business_name &&
+      brand?.description &&
+      kickoff.current !== scope
+    ) {
       kickoff.current = scope;
       void prepare();
     }
-  }, [scope, brand?.business_name, brand?.description, prepare]);
+  }, [scope, brand?.business_name, brand?.description, researching, prepare]);
   const mutate = async (payload: Record<string, unknown>) => {
     const result = await api(payload);
     await load();

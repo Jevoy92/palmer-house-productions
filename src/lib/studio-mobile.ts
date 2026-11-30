@@ -27,7 +27,7 @@ export const MobileRequest = z.object({
   conversationId: z.string().uuid().optional(),
   pal: z.enum(palNames).default("kiana"),
   question: z.string().trim().min(3).max(3000).optional(),
-  website: z.string().url().max(500).optional(),
+  website: z.string().trim().min(3).max(500).optional(),
   memory: z
     .object({
       id: z.string().uuid().optional(),
@@ -53,7 +53,8 @@ export function validateMobileAction(input: z.infer<typeof MobileRequest>) {
   if (["reply", "brief"].includes(input.action) && !input.conversationId)
     throw new Error("Open a conversation first.");
   if (input.action === "reply" && !input.question) throw new Error("Write a message first.");
-  if (input.action === "analyze" && !input.website) throw new Error("Add a website first.");
+  if (input.action === "analyze" && !input.website)
+    throw new Error("Add a website or business name first.");
   if (input.action === "saveMemory" && !input.memory) throw new Error("Add a memory first.");
   if (input.memory?.id && !input.memory.expectedRevision)
     throw new Error("Reload this memory before editing.");

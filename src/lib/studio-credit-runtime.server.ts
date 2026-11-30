@@ -53,7 +53,7 @@ const operationCeilings: Record<
 > = {
   chat: 0.005,
   directions: 0.015,
-  analysis: 0.025,
+  analysis: 0.5,
   campaign: 0.5,
   image: 0.15,
   pdf: 0.05,
@@ -87,7 +87,10 @@ export function beginStudioProviderCall(
     throw new Error(
       "This AI model has no approved cost profile. Ask Palmer House to configure it before generating.",
     );
-  if (run.calls.length >= (run.operation === "campaign" ? 2 : 1))
+  if (
+    run.calls.filter((call) => !call.model.startsWith("firecrawl/")).length >=
+    (run.operation === "campaign" ? 2 : 1)
+  )
     throw new Error("The generation reached its reserved call limit. Please retry.");
   const imageRate = run.operation === "avatar" ? rates.image1k : rates.image2k;
   if (images && !imageRate) throw new Error("This image model has no approved image price.");
@@ -253,5 +256,25 @@ export function beginStudioTranscriptionCall(model: string, seconds: number) {
     audioSeconds: seconds,
     estimatedCostUsd: cost,
     costBasis: "validated_audio_duration",
+  });
+}
+
+/** Conservative operating reserve for managed research, not a provider invoice quote. */
+export function beginStudioResearchCall(action: "search" | "scrape") {
+  const run = context.getStore();
+  if (!run || run.operation !== "analysis") throw new Error("Reserve research usage first.");
+  const model = `firecrawl/${action}`;
+  if (run.calls.filter((call) => call.model === model).length >= (action === "search" ? 1 : 3))
+    throw new Error("This lookup reached its research limit.");
+  const cost = 0.1;
+  if (run.calls.reduce((sum, call) => sum + call.estimatedCostUsd, 0) + cost > run.ceiling)
+    throw new Error("This lookup reached its research budget.");
+  run.calls.push({
+    model,
+    inputTokens: null,
+    outputTokens: null,
+    images: 0,
+    estimatedCostUsd: cost,
+    costBasis: "reserved_ceiling",
   });
 }

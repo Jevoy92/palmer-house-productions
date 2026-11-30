@@ -1,3 +1,5 @@
+import { StudioOnboardingResearch } from "./StudioOnboardingResearch";
+import { StudioResearchProgress } from "./StudioResearchProgress";
 import { StudioSettingsOverview } from "./StudioBusinessPal";
 import { StudioBrandIdentity } from "./StudioBrandIdentity";
 import {
@@ -319,7 +321,12 @@ function StudioGate({
       <StudioInspirationProvider>
         <NewsletterSignupConsent />
         <StudioShell view={view === "work" ? workTab || "campaigns" : view}>
-          {renderView(view, campaignId, conversationId, workTab)}
+          {(studio.brand?.brand_details as { onboarding_research?: { status?: string } })
+            ?.onboarding_research?.status === "pending" ? (
+            <StudioOnboardingResearch key={studio.workspace.id} />
+          ) : (
+            renderView(view, campaignId, conversationId, workTab)
+          )}
         </StudioShell>
       </StudioInspirationProvider>
     </StudioCreditsProvider>
@@ -805,8 +812,8 @@ function Onboarding() {
       </header>
       <div className="mx-auto grid min-h-[calc(100vh-8rem)] max-w-6xl items-center gap-10 py-10 lg:grid-cols-[.9fr_1.1fr]">
         <section>
-          <div className="flex items-center gap-2" aria-label={`Step ${step + 1} of 6`}>
-            {[0, 1, 2, 3, 4, 5].map((item) => (
+          <div className="flex items-center gap-2" aria-label={`Step ${step + 1} of 4`}>
+            {[0, 1, 2, 3].map((item) => (
               <span
                 key={item}
                 className="h-1.5 flex-1 rounded-full"
@@ -814,7 +821,7 @@ function Onboarding() {
               />
             ))}
           </div>
-          <p className="studio-eyebrow mt-8 text-system">Step {step + 1} of 6</p>
+          <p className="studio-eyebrow mt-8 text-system">Step {step + 1} of 4</p>
           <h1 className="mt-4 text-5xl font-black leading-[.95] tracking-[-.06em]">
             {step === 0
               ? "Give the work a home."
@@ -836,7 +843,7 @@ function Onboarding() {
                 : step === 2
                   ? "This goal becomes part of Brand DNA and shapes every recommendation after today."
                   : step === 3
-                    ? "This is the context every campaign is written from. A website is optional — a couple of sentences is enough to start."
+                    ? "Give us one useful clue. After setup, Kiana will research public sources and draft your Brand Identity Kit. This first lookup uses 5 Studio credits; you review everything before saving."
                     : step === 4
                       ? "Optional, and the single fastest way to stop sounding like every other company in your field. Anything you pick here shows up in the personal angle the studio writes for you."
                       : `Your ${match.lane} Pal will guide the first campaign. You can use every lane whenever the work calls for it.`}
@@ -885,7 +892,7 @@ function Onboarding() {
                   required
                 />
                 <Field
-                  label="Website (optional)"
+                  label="Website or social link (optional)"
                   type="url"
                   value={website}
                   onChange={(event) => setWebsite(event.target.value)}
@@ -1043,12 +1050,12 @@ function Onboarding() {
           {(() => {
             const blocked =
               (step === 0 && !name.trim()) ||
-              (step === 3 && (!industry.trim() || description.trim().length < 20));
+              (step === 3 && !website.trim() && description.trim().length < 10 && !industry.trim());
             const hint =
               step === 0
                 ? "Add a workspace name to continue."
                 : step === 3
-                  ? "Add your category and at least a sentence about what you offer."
+                  ? "Add a website, a category, or one useful sentence. Your Pals will help with the rest."
                   : "";
             return (
               <>
@@ -1067,7 +1074,7 @@ function Onboarding() {
                   <button
                     disabled={busy || blocked}
                     onClick={async () => {
-                      if (step < 5) {
+                      if (step < 3) {
                         setStep((current) => current + 1);
                         return;
                       }
@@ -1110,7 +1117,7 @@ function Onboarding() {
                     }`}
                   >
                     {busy ? <LoaderCircle className="size-4 animate-spin" /> : null}
-                    {step === 5 ? "Open my Studio" : "Continue"}
+                    {step === 3 ? "Open my Studio" : "Continue"}
                     <ArrowRight className="size-5" />
                   </button>
                 </div>
@@ -3245,14 +3252,6 @@ function PublishPanel({
   );
 }
 
-type IntakeStepState = "waiting" | "running" | "done";
-const intakeStepLabels = [
-  "Reading your website",
-  "Understanding what you do",
-  "Reading your visual system",
-  "Filling your brand guide",
-];
-
 /** Live preview of the guide as it is being built. */
 
 function BrandStudio() {
@@ -3272,6 +3271,7 @@ function BrandStudio() {
     brand?.fonts && typeof brand.fonts === "object" && !Array.isArray(brand.fonts)
       ? (brand.fonts as Record<string, unknown>)
       : {};
+  const brandRevision = useRef(brand?.updated_at);
   const [draft, setDraft] = useState({
     business_name: brand?.business_name || "",
     website: brand?.website || "",
@@ -3331,9 +3331,12 @@ function BrandStudio() {
   const brandSaveLock = useRef(false);
   const [intakeUrl, setIntakeUrl] = useState(brand?.website || "");
   const [intakeStep, setIntakeStep] = useState(-1);
+  const [researchSources, setResearchSources] = useState<Array<{ url: string; title: string }>>([]);
+  const [researchNotice, setResearchNotice] = useState("");
   const [intakeResult, setIntakeResult] = useState<{ filled: number; error?: string } | null>(null);
   const { enter, transition, reduceMotion } = useStudioMotion();
-  const sourceMark = (key: DraftKey) => (fromWebsite.has(key) ? "From your website" : undefined);
+  const sourceMark = (key: DraftKey) =>
+    fromWebsite.has(key) ? "From public sources · Review" : undefined;
 
   // A scrape that says "no photography found" is not a filled field.
   function hasSubstance(value?: string | null) {
@@ -3348,19 +3351,27 @@ function BrandStudio() {
   async function pullFromWebsite() {
     const target = intakeUrl.trim();
     if (!target) return;
-    const normalized = /^https?:\/\//i.test(target) ? target : `https://${target}`;
+    const normalized = target;
     setIntakeResult(null);
     setIntakeStep(0);
     try {
       const profile = await analyzeWebsite(normalized);
+      setResearchSources(profile.sources);
+      setResearchNotice(profile.notice);
       setIntakeStep(3);
       const filled = new Set<string>();
+      const atStart = draft;
       const apply = (key: DraftKey, value: string) => {
         if (!hasSubstance(value)) return;
         filled.add(key);
-        setDraft((current) => ({ ...current, [key]: value.trim() }));
+        setDraft((current) =>
+          current[key] === atStart[key] ? { ...current, [key]: value.trim() } : current,
+        );
       };
-      apply("website", normalized);
+      apply(
+        "website",
+        profile.sources?.[0]?.url || (/^https?:/.test(normalized) ? normalized : ""),
+      );
       apply("business_name", profile.businessName);
       apply("industry", profile.industry);
       apply("description", profile.description);
@@ -3387,8 +3398,10 @@ function BrandStudio() {
       apply("visual_style", profile.visual.visualStyle);
       setFromWebsite(filled);
       setIntakeResult({ filled: filled.size });
-      void addBrandReference("website", new URL(normalized).hostname, normalized).catch(() => {});
-      toast.success(`Filled ${filled.size} fields from your website. Review and edit anything.`);
+      for (const source of profile.sources || []) {
+        void addBrandReference("website", source.title, source.url).catch(() => {});
+      }
+      toast.success(`Filled ${filled.size} fields from public sources. Review and edit anything.`);
     } catch (error) {
       setIntakeStep(-1);
       const message = error instanceof Error ? error.message : "We could not read that website.";
@@ -3459,47 +3472,51 @@ function BrandStudio() {
     setSavingBrand(true);
     setBrandSaveError("");
     try {
-      await saveBrand({
-        business_name: draft.business_name,
-        website: draft.website,
-        creator_type: draft.creator_type,
-        primary_goal: draft.primary_goal,
-        industry: draft.industry,
-        description: draft.description,
-        primary_audience: draft.primary_audience,
-        offers: lineList(draft.offers),
-        voice_traits: splitList(draft.voice_traits),
-        proof_points: lineList(draft.proof_points),
-        calls_to_action: lineList(draft.calls_to_action),
-        avoid_language: splitList(draft.avoid_language),
-        personal_interests: splitList(draft.personal_interests),
-        personal_story: draft.personal_story,
-        platforms: splitList(draft.platforms),
-        social_links: lineList(draft.social_profiles).map((url) => ({ url })),
-        brand_details: {
-          mission: draft.mission,
-          values: draft.values,
-          taglines: draft.taglines,
-          customers: draft.customers,
-          competitors: draft.competitors,
-          typography: draft.typography,
-          photography: draft.photography,
-          imageStyle: draft.imageStyle,
-          videoExamples: draft.videoExamples,
-          contentExamples: draft.contentExamples,
-          motion: draft.motion,
-          editing: draft.editing,
-          aiRules: draft.aiRules,
+      const savedBrand = await saveBrand(
+        {
+          business_name: draft.business_name,
+          website: draft.website,
+          creator_type: draft.creator_type,
+          primary_goal: draft.primary_goal,
+          industry: draft.industry,
+          description: draft.description,
+          primary_audience: draft.primary_audience,
+          offers: lineList(draft.offers),
+          voice_traits: splitList(draft.voice_traits),
+          proof_points: lineList(draft.proof_points),
+          calls_to_action: lineList(draft.calls_to_action),
+          avoid_language: splitList(draft.avoid_language),
+          personal_interests: splitList(draft.personal_interests),
+          personal_story: draft.personal_story,
+          platforms: splitList(draft.platforms),
+          social_links: lineList(draft.social_profiles).map((url) => ({ url })),
+          brand_details: {
+            mission: draft.mission,
+            values: draft.values,
+            taglines: draft.taglines,
+            customers: draft.customers,
+            competitors: draft.competitors,
+            typography: draft.typography,
+            photography: draft.photography,
+            imageStyle: draft.imageStyle,
+            videoExamples: draft.videoExamples,
+            contentExamples: draft.contentExamples,
+            motion: draft.motion,
+            editing: draft.editing,
+            aiRules: draft.aiRules,
+          },
+          colors: {
+            primary: draft.primaryColor,
+            secondary: draft.secondaryColor,
+            accent: draft.accentColor,
+          },
+          fonts: { primary: draft.primaryFont },
+          visual_style: draft.visual_style,
+          completion,
         },
-        colors: {
-          primary: draft.primaryColor,
-          secondary: draft.secondaryColor,
-          accent: draft.accentColor,
-        },
-        fonts: { primary: draft.primaryFont },
-        visual_style: draft.visual_style,
-        completion,
-      });
+        brandRevision.current,
+      );
+      brandRevision.current = savedBrand.updated_at;
       toast.success("Brand memory updated.");
       if (completion >= 100) {
         celebrateOnce(`brand.${brand?.workspace_id ?? "current"}`, {
@@ -3565,7 +3582,7 @@ function BrandStudio() {
       <details className="group mt-6 rounded-xl border border-system/30 bg-system-soft/50">
         <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
           <Sparkles className="size-4 text-system" />
-          Import from your website
+          Research your business
           <span className="ml-auto text-xs font-normal text-muted-foreground">Optional</span>
           <ChevronRight className="size-4 transition-transform group-open:rotate-90" />
         </summary>
@@ -3574,20 +3591,20 @@ function BrandStudio() {
             <div className="min-w-64 flex-1">
               <p className="studio-eyebrow text-system">Fastest start</p>
               <h2 className="mt-2 text-xl font-black tracking-[-.03em]">
-                Build most of this from your website.
+                One clue. A whole lot less typing.
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                We read the page once and fill every section we can — including colors and type.
-                Nothing is invented, and you can edit all of it.
+                Share a website, public social link, or your business name and location. We look for
+                public sources and draft the details for you to review.
               </p>
             </div>
             <div className="flex w-full max-w-md gap-2">
               <input
-                type="url"
+                type="text"
                 value={intakeUrl}
                 onChange={(event) => setIntakeUrl(event.target.value)}
-                placeholder="yourbusiness.com"
-                aria-label="Website to import"
+                placeholder="Website, handle, or business + location"
+                aria-label="Business to research"
                 className="min-h-12 min-w-0 flex-1 rounded-lg border border-border bg-white px-4 text-sm outline-none focus:border-system"
               />
               <button
@@ -3610,46 +3627,38 @@ function BrandStudio() {
           </div>
 
           <StudioCreditCost operation="analysis" />
+          {researchNotice && <p className="mt-3 text-sm">{researchNotice}</p>}
+          {researchSources.length > 0 && (
+            <div className="mt-3 text-sm">
+              <strong>Sources read</strong>
+              {researchSources.map((source) => (
+                <a
+                  className="mt-1 block underline"
+                  key={source.url}
+                  href={source.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {source.title}
+                </a>
+              ))}
+            </div>
+          )}
           {intakeStep >= 0 || intakeResult ? (
             <div className="mt-5 rounded-2xl border border-border bg-white p-4">
-              <ol className="grid gap-2 sm:grid-cols-4">
-                {intakeStepLabels.map((label, index) => {
-                  const state: IntakeStepState =
-                    intakeStep > index || (intakeStep === 3 && index === 3)
-                      ? "done"
-                      : intakeStep === index
-                        ? "running"
-                        : "waiting";
-                  return (
-                    <li key={label} className="flex items-center gap-2 text-[12px] font-semibold">
-                      <span
-                        className={`grid size-5 shrink-0 place-items-center rounded-full ${
-                          state === "done"
-                            ? "bg-evergreen text-white"
-                            : state === "running"
-                              ? "bg-system text-white"
-                              : "border border-border text-muted-foreground"
-                        }`}
-                      >
-                        {state === "done" ? (
-                          <Check className="size-3" />
-                        ) : state === "running" ? (
-                          <LoaderCircle className="size-3 animate-spin" />
-                        ) : null}
-                      </span>
-                      <span className={state === "waiting" ? "text-muted-foreground" : ""}>
-                        {label}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
+              {!intakeResult?.error && (
+                <StudioResearchProgress
+                  business={draft.business_name || intakeUrl}
+                  complete={intakeStep === 3}
+                  count={intakeResult?.filled || 0}
+                />
+              )}
               {intakeResult ? (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                   <p className="text-sm font-semibold">
                     {intakeResult.error
                       ? intakeResult.error
-                      : `Done — ${intakeResult.filled} fields filled from your website. Review each one below.`}
+                      : `Results — ${intakeResult.filled} fields filled. Review each one below, then save your Brand Identity Kit.`}
                   </p>
                   {!intakeResult.error ? (
                     <button

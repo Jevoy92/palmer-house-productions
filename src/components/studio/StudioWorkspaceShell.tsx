@@ -38,12 +38,12 @@ import { openStudioGuide } from "@/lib/studio-onboarding";
 const mainItems = [
   { view: "assistant", label: "Chat", to: "/studio/conversations", icon: MessageCircle },
   { view: "feed", label: "Feed", to: "/studio/feed", icon: Newspaper },
-  { view: "ideas", label: "Ideas", to: "/studio/ideas", icon: Lightbulb },
-  { view: "campaigns", label: "Campaigns", to: "/studio/campaigns", icon: FolderOpen },
+  { view: "ideas", label: "My Ideas", to: "/studio/ideas", icon: Lightbulb },
+  { view: "calendar", label: "Calendar", to: "/studio/calendar", icon: CalendarDays },
   { view: "library", label: "Library", to: "/studio/library", icon: Images },
 ] as const;
 const businessItems = [
-  { view: "calendar", label: "Calendar", to: "/studio/calendar", icon: CalendarDays },
+  { view: "campaigns", label: "Campaigns", to: "/studio/campaigns", icon: FolderOpen },
   { view: "brand", label: "Brand DNA", to: "/studio/brand", icon: Fingerprint },
   { view: "roadmap", label: "Video roadmap", to: "/studio/roadmap", icon: ListVideo },
 ] as const;
@@ -326,7 +326,7 @@ export function StudioWorkspaceShell({
           >
             <Menu size={21} />
           </button>
-          <span>Palmer House Studio</span>
+          <span>Content Studio</span>
           <Link
             to="/studio/conversations"
             aria-label="Open chat"

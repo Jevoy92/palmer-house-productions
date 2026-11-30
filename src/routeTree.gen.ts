@@ -84,6 +84,7 @@ import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as ApiPublicResendWebhookRouteImport } from './routes/api.public.resend-webhook'
 import { Route as ApiStudioIntakeRouteImport } from './routes/api.studio.intake'
+import { Route as ApiStudioMobileRouteImport } from './routes/api.studio.mobile'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
 import { Route as StudioCampaignsIndexRouteImport } from './routes/studio.campaigns.index'
 import { Route as StudioCampaignsCampaignIdRouteImport } from './routes/studio.campaigns.$campaignId'
@@ -473,6 +474,11 @@ const ApiStudioIntakeRoute = ApiStudioIntakeRouteImport.update({
   path: '/api/studio/intake',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStudioMobileRoute = ApiStudioMobileRouteImport.update({
+  id: '/api/studio/mobile',
+  path: '/api/studio/mobile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailSuppressionRoute = LovableEmailSuppressionRouteImport.update({
   id: '/lovable/email/suppression',
   path: '/lovable/email/suppression',
@@ -606,6 +612,7 @@ export interface FileRoutesByFullPath {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
   '/api/studio/intake': typeof ApiStudioIntakeRoute
+  '/api/studio/mobile': typeof ApiStudioMobileRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/studio/campaigns/$campaignId': typeof StudioCampaignsCampaignIdRoute
   '/studio/conversations/$conversationId': typeof StudioConversationsConversationIdRoute
@@ -692,6 +699,7 @@ export interface FileRoutesByTo {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
   '/api/studio/intake': typeof ApiStudioIntakeRoute
+  '/api/studio/mobile': typeof ApiStudioMobileRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/studio/campaigns/$campaignId': typeof StudioCampaignsCampaignIdRoute
   '/studio/conversations/$conversationId': typeof StudioConversationsConversationIdRoute
@@ -780,6 +788,7 @@ export interface FileRoutesById {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
   '/api/studio/intake': typeof ApiStudioIntakeRoute
+  '/api/studio/mobile': typeof ApiStudioMobileRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/studio/campaigns/$campaignId': typeof StudioCampaignsCampaignIdRoute
   '/studio/conversations/$conversationId': typeof StudioConversationsConversationIdRoute
@@ -869,6 +878,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/resend-webhook'
     | '/api/studio/intake'
+    | '/api/studio/mobile'
     | '/lovable/email/suppression'
     | '/studio/campaigns/$campaignId'
     | '/studio/conversations/$conversationId'
@@ -955,6 +965,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/resend-webhook'
     | '/api/studio/intake'
+    | '/api/studio/mobile'
     | '/lovable/email/suppression'
     | '/studio/campaigns/$campaignId'
     | '/studio/conversations/$conversationId'
@@ -1042,6 +1053,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/resend-webhook'
     | '/api/studio/intake'
+    | '/api/studio/mobile'
     | '/lovable/email/suppression'
     | '/studio/campaigns/$campaignId'
     | '/studio/conversations/$conversationId'
@@ -1111,6 +1123,7 @@ export interface RootRouteChildren {
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPublicResendWebhookRoute: typeof ApiPublicResendWebhookRoute
   ApiStudioIntakeRoute: typeof ApiStudioIntakeRoute
+  ApiStudioMobileRoute: typeof ApiStudioMobileRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -1646,6 +1659,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStudioIntakeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/studio/mobile': {
+      id: '/api/studio/mobile'
+      path: '/api/studio/mobile'
+      fullPath: '/api/studio/mobile'
+      preLoaderRoute: typeof ApiStudioMobileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/suppression': {
       id: '/lovable/email/suppression'
       path: '/lovable/email/suppression'
@@ -1843,6 +1863,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPublicResendWebhookRoute: ApiPublicResendWebhookRoute,
   ApiStudioIntakeRoute: ApiStudioIntakeRoute,
+  ApiStudioMobileRoute: ApiStudioMobileRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,

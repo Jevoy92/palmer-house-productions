@@ -1,3 +1,4 @@
+import { StudioJourneyFromChat } from "./StudioJourney";
 import { composePalOpening } from "@/lib/pal-greetings";
 import { StudioCreditCost } from "./StudioCredits";
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
@@ -903,6 +904,9 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
                 </div>
               );
             })}
+            {conversationId && conversationMessages.length > 0 && !actualWork ? (
+              <StudioJourneyFromChat key={conversationId} conversationId={conversationId} />
+            ) : null}
             {actualWork ? (
               <PalActivity
                 pal={pal}

@@ -551,3 +551,23 @@ html[data-studio-motion="reduce"] .studio-task-progress > span,
   width: 100%;
   opacity: 0.4;
 }
+
+/* Keep the Pal present on the phone, without displacing the conversation. */
+@media (max-width: 600px) {
+  .studio-pal-welcome:not(.is-compact) .studio-pal-welcome-portrait {
+    display: block;
+    width: 112px;
+    height: 132px;
+    margin: 0 auto 16px;
+  }
+  .studio-pal-welcome:not(.is-compact) {
+    display: flex;
+    flex-direction: column;
+  }
+  .studio-pal-opening-prompts {
+    grid-template-columns: 1fr;
+  }
+  .studio-pal-welcome-copy {
+    min-width: 0;
+  }
+}

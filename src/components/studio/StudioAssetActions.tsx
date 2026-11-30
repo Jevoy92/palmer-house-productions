@@ -1,3 +1,5 @@
+import { readJourney } from "@/lib/studio-journey";
+import { StudioJourneyButton } from "./StudioJourney";
 import { StudioDraftImage } from "./StudioDraftImage";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AnimatePresence, motion } from "motion/react";
@@ -58,6 +60,13 @@ export function StudioCopyButton({
 }
 
 export function StudioAssetEditor({ asset }: { asset: Tables<"campaign_assets"> }) {
+  return readJourney(asset.metadata) ? (
+    <StudioJourneyButton asset={asset} />
+  ) : (
+    <StandardAssetEditor asset={asset} />
+  );
+}
+function StandardAssetEditor({ asset }: { asset: Tables<"campaign_assets"> }) {
   const { updateAsset } = useStudio();
   const [open, setOpen] = useState(false);
   const [content, setContent] = useState(asset.content);

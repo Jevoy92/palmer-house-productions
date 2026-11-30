@@ -1,3 +1,4 @@
+import { StudioJourneyList } from "./StudioJourney";
 import { campaignPostEntries } from "@/lib/studio-campaign-posts";
 import * as SettingsTabs from "@radix-ui/react-tabs";
 import { StudioAlertPrefs } from "./StudioAlertPrefs";
@@ -1584,7 +1585,18 @@ function Dashboard() {
 }
 
 function IdeasBoard() {
-  return <StudioIdeasBoard />;
+  return (
+    <>
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-bold">My Ideas</h1>
+        <Link to="/studio/campaigns" className="secondary-action">
+          Campaigns <ArrowRight size={16} />
+        </Link>
+      </div>
+      <StudioJourneyList />
+      <StudioIdeasBoard />
+    </>
+  );
 }
 
 function Campaigns() {

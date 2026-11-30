@@ -441,4 +441,16 @@
     font-size: 15px;
   }
 }
-.studio-feed-actions .studio-feed-more { margin-left: auto; }
+.studio-feed-actions .studio-feed-more {
+  margin-left: auto;
+}
+
+.studio-feed-compact-body {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.studio-feed-thread > .primary-action {
+  margin: 16px 20px 4px;
+}

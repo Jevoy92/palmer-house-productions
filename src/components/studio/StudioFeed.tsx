@@ -68,6 +68,8 @@ function FeedThread({ post, index }: { post: StudioFeedPost; index: number }) {
     ideas,
     createCampaign,
     brand,
+    startConversation,
+    setConversationDrafts,
   } = useStudio();
   const navigate = useNavigate();
   const { reduceMotion, transition, fadeTransition } = useStudioMotion();
@@ -85,7 +87,7 @@ function FeedThread({ post, index }: { post: StudioFeedPost; index: number }) {
     .filter((c) => c.post_id === post.id)
     .sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)));
   const [showAll, setShowAll] = useState(false);
-  const visibleReplies = showAll ? replies : replies.slice(-3);
+  const visibleReplies = showAll ? replies : replies.slice(0, 1);
   const firstVisibleReply = replies.length - visibleReplies.length;
   const hearts = (feedReactions || []).filter(
     (r) => r.post_id === post.id && r.reaction === "love",
@@ -176,7 +178,12 @@ function FeedThread({ post, index }: { post: StudioFeedPost; index: number }) {
       </header>
       <div className="studio-feed-thread-content">
         {post.title && <h2>{post.title}</h2>}
-        <p>{post.body}</p>
+        <p className="studio-feed-compact-body">{post.body}</p>
+        <small>
+          {post.sources.length
+            ? "From your saved Studio sources"
+            : "Pal original · a creative suggestion"}
+        </small>
         {asset && (
           <div className="studio-feed-linked-asset">
             <StudioAssetVisual asset={asset} />
@@ -196,9 +203,9 @@ function FeedThread({ post, index }: { post: StudioFeedPost; index: number }) {
           </div>
         )}
       </div>
-      {replies.length > 3 && !showAll ? (
+      {replies.length > 1 && !showAll ? (
         <button type="button" className="studio-feed-earlier" onClick={() => setShowAll(true)}>
-          Show {replies.length - 3} earlier {replies.length - 3 === 1 ? "reply" : "replies"}
+          Show {replies.length - 1} more {replies.length - 1 === 1 ? "reply" : "replies"}
         </button>
       ) : null}
       {visibleReplies.map((reply, replyIndex) => (
@@ -216,6 +223,31 @@ function FeedThread({ post, index }: { post: StudioFeedPost; index: number }) {
           </div>
         </div>
       ))}
+      <button
+        className="primary-action"
+        disabled={!!pending}
+        onClick={() =>
+          void action("develop", async () => {
+            const id = await startConversation(post.author.pal || "kiana", post.title.slice(0, 80));
+            setConversationDrafts((current) => ({
+              ...current,
+              [id]: {
+                text: `Help me develop this for my business: ${post.title}\n${post.body}`.slice(
+                  0,
+                  2900,
+                ),
+                files: [],
+              },
+            }));
+            await navigate({
+              to: "/studio/conversations/$conversationId",
+              params: { conversationId: id },
+            });
+          })
+        }
+      >
+        Develop this <ArrowUpRight size={16} />
+      </button>
       <div className="studio-feed-actions">
         <button
           disabled={!!pending}

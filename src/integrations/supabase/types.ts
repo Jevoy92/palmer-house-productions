@@ -2322,6 +2322,44 @@ export type Database = {
           },
         ]
       }
+      studio_shared_research: {
+        Row: {
+          attempted_at: string
+          context_hash: string
+          expires_at: string
+          result: Json | null
+          state: string
+          token: string
+          workspace_id: string
+        }
+        Insert: {
+          attempted_at?: string
+          context_hash: string
+          expires_at?: string
+          result?: Json | null
+          state: string
+          token: string
+          workspace_id: string
+        }
+        Update: {
+          attempted_at?: string
+          context_hash?: string
+          expires_at?: string
+          result?: Json | null
+          state?: string
+          token?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_shared_research_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       studio_trial_claims: {
         Row: {
           created_at: string
@@ -3035,6 +3073,7 @@ export type Database = {
           inapp_alerts: boolean
           last_briefing_at: string | null
           preferred_pal: string
+          proactive_web_research: boolean
           updated_at: string
           week_starts_on: number
           workspace_id: string
@@ -3049,6 +3088,7 @@ export type Database = {
           inapp_alerts?: boolean
           last_briefing_at?: string | null
           preferred_pal?: string
+          proactive_web_research?: boolean
           updated_at?: string
           week_starts_on?: number
           workspace_id: string
@@ -3063,6 +3103,7 @@ export type Database = {
           inapp_alerts?: boolean
           last_briefing_at?: string | null
           preferred_pal?: string
+          proactive_web_research?: boolean
           updated_at?: string
           week_starts_on?: number
           workspace_id?: string
@@ -3294,6 +3335,15 @@ export type Database = {
         }
         Returns: Json
       }
+      claim_studio_shared_research: {
+        Args: {
+          actor: string
+          fingerprint: string
+          refresh_now?: boolean
+          wid: string
+        }
+        Returns: Json
+      }
       claim_studio_voice: {
         Args: {
           actor: string
@@ -3389,6 +3439,10 @@ export type Database = {
           target_workspace_id: string
         }
         Returns: undefined
+      }
+      finish_studio_shared_research: {
+        Args: { lease: string; value: Json; wid: string }
+        Returns: boolean
       }
       forget_workspace_legacy_memory: {
         Args: { expected_value: Json; target_workspace_id: string }

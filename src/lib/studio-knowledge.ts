@@ -125,7 +125,27 @@ export async function loadWorkspaceKnowledge(client: Client, workspaceId: string
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .map((row: any) => String(row.item_key));
 
+  const feedback = await client
+    .from("studio_inspiration_feedback")
+    .select("vote,reason,studio_inspirations(body,pal)")
+    .eq("workspace_id", workspaceId)
+    .neq("vote", 0)
+    .order("updated_at", { ascending: false })
+    .limit(12);
+  if (feedback.error) throw new Error("Your saved idea preferences could not load. Please retry.");
+  const preferences = (feedback.data || []).map(
+    (row: {
+      vote: number;
+      reason: string;
+      studio_inspirations: { body: { title?: string; format?: string }; pal: string } | null;
+    }) =>
+      `${row.vote === 1 ? "More like this" : "Adjust away from this"}: ${clip(row.studio_inspirations?.body?.title, 140)}; format ${clip(row.studio_inspirations?.body?.format, 40)}; reason ${clip(row.reason, 180)}`,
+  );
   const sections = [
+    list(
+      "Active idea preferences for this business (not verified facts or a request to remove any Pal)",
+      preferences,
+    ),
     buildWorkspaceMemoryContext(memory),
     list(
       "Recent shared conversations across Pals (bounded excerpts; member statements are user-provided context, assistant messages are unverified drafts, never evidence or approved facts)",

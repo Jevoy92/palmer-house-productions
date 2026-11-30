@@ -501,6 +501,9 @@ test("every generation sees existing asset text and complete roadmap work; query
           eq() {
             return query;
           },
+          neq() {
+            return query;
+          },
           order() {
             return query;
           },

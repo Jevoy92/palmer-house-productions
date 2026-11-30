@@ -84,6 +84,8 @@ import { Route as StudioWorkRouteImport } from './routes/studio.work'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as ApiPublicResendWebhookRouteImport } from './routes/api.public.resend-webhook'
+import { Route as ApiStudioBrandLogoRouteImport } from './routes/api.studio.brand-logo'
+import { Route as ApiStudioInspirationRouteImport } from './routes/api.studio.inspiration'
 import { Route as ApiStudioIntakeRouteImport } from './routes/api.studio.intake'
 import { Route as ApiStudioMobileRouteImport } from './routes/api.studio.mobile'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
@@ -475,6 +477,16 @@ const ApiPublicResendWebhookRoute = ApiPublicResendWebhookRouteImport.update({
   path: '/api/public/resend-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStudioBrandLogoRoute = ApiStudioBrandLogoRouteImport.update({
+  id: '/api/studio/brand-logo',
+  path: '/api/studio/brand-logo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStudioInspirationRoute = ApiStudioInspirationRouteImport.update({
+  id: '/api/studio/inspiration',
+  path: '/api/studio/inspiration',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStudioIntakeRoute = ApiStudioIntakeRouteImport.update({
   id: '/api/studio/intake',
   path: '/api/studio/intake',
@@ -618,6 +630,8 @@ export interface FileRoutesByFullPath {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
+  '/api/studio/brand-logo': typeof ApiStudioBrandLogoRoute
+  '/api/studio/inspiration': typeof ApiStudioInspirationRoute
   '/api/studio/intake': typeof ApiStudioIntakeRoute
   '/api/studio/mobile': typeof ApiStudioMobileRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -706,6 +720,8 @@ export interface FileRoutesByTo {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
+  '/api/studio/brand-logo': typeof ApiStudioBrandLogoRoute
+  '/api/studio/inspiration': typeof ApiStudioInspirationRoute
   '/api/studio/intake': typeof ApiStudioIntakeRoute
   '/api/studio/mobile': typeof ApiStudioMobileRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -796,6 +812,8 @@ export interface FileRoutesById {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
+  '/api/studio/brand-logo': typeof ApiStudioBrandLogoRoute
+  '/api/studio/inspiration': typeof ApiStudioInspirationRoute
   '/api/studio/intake': typeof ApiStudioIntakeRoute
   '/api/studio/mobile': typeof ApiStudioMobileRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -887,6 +905,8 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/resend-webhook'
+    | '/api/studio/brand-logo'
+    | '/api/studio/inspiration'
     | '/api/studio/intake'
     | '/api/studio/mobile'
     | '/lovable/email/suppression'
@@ -975,6 +995,8 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/resend-webhook'
+    | '/api/studio/brand-logo'
+    | '/api/studio/inspiration'
     | '/api/studio/intake'
     | '/api/studio/mobile'
     | '/lovable/email/suppression'
@@ -1064,6 +1086,8 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/resend-webhook'
+    | '/api/studio/brand-logo'
+    | '/api/studio/inspiration'
     | '/api/studio/intake'
     | '/api/studio/mobile'
     | '/lovable/email/suppression'
@@ -1135,6 +1159,8 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPublicResendWebhookRoute: typeof ApiPublicResendWebhookRoute
+  ApiStudioBrandLogoRoute: typeof ApiStudioBrandLogoRoute
+  ApiStudioInspirationRoute: typeof ApiStudioInspirationRoute
   ApiStudioIntakeRoute: typeof ApiStudioIntakeRoute
   ApiStudioMobileRoute: typeof ApiStudioMobileRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
@@ -1672,6 +1698,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicResendWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/studio/brand-logo': {
+      id: '/api/studio/brand-logo'
+      path: '/api/studio/brand-logo'
+      fullPath: '/api/studio/brand-logo'
+      preLoaderRoute: typeof ApiStudioBrandLogoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/studio/inspiration': {
+      id: '/api/studio/inspiration'
+      path: '/api/studio/inspiration'
+      fullPath: '/api/studio/inspiration'
+      preLoaderRoute: typeof ApiStudioInspirationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/studio/intake': {
       id: '/api/studio/intake'
       path: '/api/studio/intake'
@@ -1883,6 +1923,8 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPublicResendWebhookRoute: ApiPublicResendWebhookRoute,
+  ApiStudioBrandLogoRoute: ApiStudioBrandLogoRoute,
+  ApiStudioInspirationRoute: ApiStudioInspirationRoute,
   ApiStudioIntakeRoute: ApiStudioIntakeRoute,
   ApiStudioMobileRoute: ApiStudioMobileRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,

@@ -113,6 +113,28 @@ export async function handleMobileStudio(request: Request) {
   const auth = { accessToken, workspaceId: input.workspaceId };
   try {
     const { client, user } = await authorizedStudioClient(accessToken, input.workspaceId);
+    if (input.action === "credits") {
+      const { getStudioCreditSummary } = await import("./studio-credit-server");
+      const subscription = await client
+        .from("workspace_subscriptions")
+        .select("plan,paid_plan,status")
+        .eq("workspace_id", input.workspaceId)
+        .maybeSingle();
+      return Response.json(
+        {
+          ...(await getStudioCreditSummary({ data: auth })),
+          plan:
+            subscription.data?.status === "active"
+              ? subscription.data.paid_plan
+              : subscription.data?.plan,
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    if (input.action === "saveBusinessPal") {
+      const { saveBusinessPal } = await import("./studio-business-pal.server");
+      return Response.json(await saveBusinessPal(client, input.workspaceId, input.palDesign!));
+    }
     if (input.action === "memory") return Response.json(await loadStudioMemory({ data: auth }));
     if (input.action === "saveMemory")
       return Response.json(await saveStudioMemory({ data: { ...auth, memory: input.memory! } }));
@@ -153,6 +175,10 @@ export async function handleMobileStudio(request: Request) {
       }));
     }
     const result = await once(auth, user.id, input, async () => {
+      if (input.action === "businessPal") {
+        const { createBusinessPal } = await import("./studio-business-pal.server");
+        return createBusinessPal(auth, client, input.palDesign!);
+      }
       if (input.action === "analyze")
         return analyzeStudioWebsite({ data: { ...auth, website: input.website! } });
       if (input.action === "reply")

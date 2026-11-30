@@ -104,6 +104,8 @@ export const getStudioCreditSummary = createServerFn({ method: "POST" })
           .select("id,operation,credits,status,created_at")
           .eq("workspace_id", data.workspaceId)
           .neq("operation", "automatic_feed")
+          .neq("operation", "automatic_idea")
+          .neq("operation", "automatic_visual")
           .order("created_at", { ascending: false })
           .limit(12),
       ]);

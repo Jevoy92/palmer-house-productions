@@ -146,7 +146,7 @@ test("script previews remain draft storyboards and editorial previews show their
     React.createElement(helpers.StudioAssetVisual, { asset: script }),
   );
   assert.match(html, /Reel storyboard/);
-  assert.match(html, /Flour falls onto the bench/);
+  assert.match(html, /Open on the quiet bakery before sunrise/);
   assert.match(html, /Script draft/);
   assert.doesNotMatch(html, /daybreak-bakery|<video/);
   const article = fixture.assets.find((item) => item.kind === "article");

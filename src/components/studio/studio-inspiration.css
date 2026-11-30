@@ -1,0 +1,963 @@
+.vi-studio {
+  --vi-surface: var(--card);
+  --vi-soft: var(--muted);
+  color: var(--foreground);
+  max-width: 1280px;
+  margin-inline: auto;
+}
+.vi-heading {
+  margin-bottom: 24px;
+}
+.vi-heading > small {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--muted-foreground);
+}
+.vi-heading h1,
+.vi-campaign-detail h1 {
+  font-size: clamp(30px, 4vw, 42px);
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  margin: 10px 0;
+}
+.vi-heading p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.vi-studio button {
+  cursor: pointer;
+}
+.vi-studio button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.vi-studio button:focus-visible,
+.vi-studio a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+.vi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 30px 24px;
+}
+.vi-author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.vi-author > img {
+  height: 35px;
+  width: 35px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.vi-author strong {
+  display: block;
+  font-size: 13px;
+}
+.vi-author small {
+  display: block;
+  font-size: 11px;
+  margin-top: 2px;
+}
+.vi-open {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.vi-art {
+  position: relative;
+  aspect-ratio: 1.25;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #22242a;
+  color: #fff;
+  isolation: isolate;
+}
+.vi-art.wide {
+  aspect-ratio: 16/9;
+}
+.vi-art > img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+}
+.vi-art:after {
+  content: "";
+  position: absolute;
+  inset: 25% 0 0;
+  background: linear-gradient(transparent, #080b10e8);
+  z-index: 0;
+  pointer-events: none;
+}
+.vi-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 24px;
+  z-index: 1;
+}
+.vi-overlay small {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e6d3ff;
+}
+.vi-overlay h2 {
+  font-size: clamp(23px, 2.6vw, 30px);
+  line-height: 1.13;
+  letter-spacing: -0.035em;
+  font-weight: 750;
+  max-width: 24ch;
+  margin: 8px 0 0;
+  text-wrap: balance;
+  color: white;
+}
+.vi-concept {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  font-size: 9px;
+  padding: 5px 8px;
+  background: #12151dd9;
+  color: #fff;
+  border-radius: 6px;
+  z-index: 1;
+}
+.vi-hook {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 15px 0 10px;
+  color: var(--muted-foreground);
+}
+.vi-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.vi-card-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 10px;
+}
+.vi-card-actions .vi-make {
+  margin-right: auto;
+  font-size: 13px;
+  font-weight: 650;
+  padding-right: 12px;
+  color: var(--primary);
+}
+.vi-card-actions button[aria-pressed="true"] {
+  color: var(--primary);
+  background: var(--muted);
+}
+.vi-date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--muted-foreground);
+  margin-top: 9px;
+}
+.vi-campaign-shortcut {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 18px 0;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.vi-campaign-shortcut > span {
+  flex: 1;
+}
+.vi-campaign-shortcut strong {
+  font-size: 14px;
+  display: block;
+}
+.vi-campaign-shortcut small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  margin-top: 5px;
+}
+.vi-filters {
+  display: flex;
+  gap: 8px;
+  overflow: auto;
+  margin: 0 0 16px;
+}
+.vi-filters button {
+  white-space: nowrap;
+  font-size: 12px;
+  border-radius: 9px;
+  min-height: 40px;
+  padding: 9px 14px;
+  background: var(--muted);
+}
+.vi-filters button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.vi-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--muted);
+  padding: 12px 15px;
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+.vi-search input {
+  width: 100%;
+  background: none;
+  outline: none;
+  font-size: 14px;
+}
+.vi-progress {
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--muted);
+  margin: 20px 0 28px;
+}
+.vi-progress > strong {
+  font-size: 16px;
+}
+.vi-progress p {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 8px 0;
+}
+.vi-progress > small {
+  display: block;
+  font-size: 10px;
+  line-height: 1.5;
+  margin-top: 12px;
+  color: var(--muted-foreground);
+}
+.vi-progress button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 13px;
+  min-height: 44px;
+}
+.vi-crew {
+  display: flex;
+  gap: 6px;
+  margin: 16px 0;
+}
+.vi-crew img {
+  height: 30px;
+  width: 30px;
+  object-fit: cover;
+  border-radius: 50%;
+  opacity: 0.35;
+}
+.vi-crew img.ready {
+  opacity: 1;
+}
+.vi-image-pending {
+  display: grid;
+  place-content: center;
+  gap: 10px;
+  height: 65%;
+  text-align: center;
+  font-size: 12px;
+}
+.vi-image-pending svg {
+  margin: auto;
+}
+.vi-campaign {
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--muted);
+}
+.vi-campaign .vi-art {
+  border-radius: 20px 20px 0 0;
+}
+.vi-campaign-body {
+  padding: 20px;
+}
+.vi-campaign-body h2 {
+  font-size: 23px;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 10px;
+}
+.vi-campaign-body p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.vi-campaign-body > span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-top: 18px;
+  color: var(--primary);
+}
+.vi-dialog {
+  padding: 0 !important;
+  max-width: 920px !important;
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.vi-editor-body {
+  padding: 26px;
+}
+.vi-editor .vi-art {
+  border-radius: 0;
+}
+.vi-editor label {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+  margin: 18px 0;
+}
+.vi-editor input:not([type="checkbox"]),
+.vi-editor textarea {
+  display: block;
+  background: var(--muted);
+  width: 100%;
+  border-radius: 10px;
+  padding: 13px;
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.6;
+  font-weight: 400;
+  border: 1px solid var(--border);
+}
+.vi-workflow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 24px 0;
+}
+.vi-workflow button {
+  padding: 13px;
+  background: var(--muted);
+  text-align: left;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.vi-workflow small {
+  display: block;
+  font-size: 10px;
+  margin-bottom: 5px;
+}
+.vi-workflow button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.vi-pal-note {
+  background: var(--muted);
+  padding: 20px;
+  border-radius: 14px;
+  margin: 22px 0;
+}
+.vi-pal-note strong {
+  font-size: 12px;
+  color: var(--primary);
+}
+.vi-pal-note p {
+  font-size: 15px;
+  line-height: 1.65;
+  margin-top: 9px;
+}
+.vi-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 13px 18px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 44px;
+}
+.vi-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  margin-top: 24px;
+}
+.vi-editor-actions > button:last-child,
+.vi-text-button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  min-height: 44px;
+}
+.vi-editor-body > small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  display: block;
+  margin-top: 14px;
+}
+.vi-editor-body > p {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 12px 0;
+}
+.vi-editor h2 {
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.vi-shots label {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+.vi-shots input {
+  height: 20px;
+  width: 20px;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+}
+.vi-shots span {
+  font-size: 12px;
+  color: var(--primary);
+}
+.vi-editor progress {
+  width: 100%;
+  height: 5px;
+  accent-color: var(--primary);
+}
+.vi-back {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  margin-bottom: 24px;
+}
+.vi-detail-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 35px;
+  align-items: start;
+}
+.vi-detail-layout .vi-art {
+  aspect-ratio: 0.85;
+}
+.vi-detail-layout > div > p {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--muted-foreground);
+  margin: 15px 0;
+}
+.vi-detail-layout small {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.vi-campaign-detail > h2 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin: 34px 0 20px;
+}
+.vi-followup {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 14px;
+  padding: 12px;
+  background: var(--muted);
+  border-radius: 14px;
+}
+.vi-followup img {
+  width: 70px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.vi-followup > span {
+  flex: 1;
+}
+.vi-followup small {
+  font-size: 10px;
+  color: var(--primary);
+  display: block;
+  margin-bottom: 7px;
+}
+.vi-followup strong {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.vi-next {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding: 20px 0;
+  font-size: 15px;
+}
+.vi-next > span {
+  color: var(--primary);
+  font-size: 13px;
+}
+.vi-next small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  margin-top: 7px;
+}
+.vi-calendar {
+  max-width: 950px;
+}
+.vi-calendar-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.vi-calendar-toolbar h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.vi-calendar-toolbar > div {
+  display: flex;
+  background: var(--muted);
+  border-radius: 10px;
+  padding: 3px;
+}
+.vi-calendar-toolbar button {
+  padding: 9px 13px;
+  font-size: 12px;
+}
+.vi-calendar-toolbar button[aria-pressed="true"] {
+  background: var(--background);
+  border-radius: 8px;
+}
+.vi-calendar-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 18px 0;
+}
+.vi-calendar-nav button {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 13px;
+}
+.vi-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+.vi-days button {
+  min-height: 68px;
+  border-radius: 11px;
+  padding: 9px 2px;
+  background: var(--muted);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 5px;
+}
+.vi-days button[aria-pressed="true"] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.vi-days small {
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+.vi-days strong {
+  font-size: 16px;
+}
+.vi-days span {
+  display: flex;
+  gap: 3px;
+  height: 5px;
+}
+.vi-days i {
+  height: 5px;
+  width: 5px;
+  border-radius: 50%;
+}
+.vi-days .planned {
+  background: var(--foreground);
+}
+.vi-legend {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  line-height: 1.7;
+  margin: 18px 0;
+}
+.vi-agenda {
+  display: grid;
+  gap: 12px;
+}
+.vi-agenda > button {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  text-align: left;
+  background: var(--muted);
+  padding: 14px;
+  border-radius: 14px;
+  opacity: 1 !important;
+}
+.vi-agenda time {
+  text-align: center;
+  min-width: 28px;
+}
+.vi-agenda time strong {
+  font-size: 21px;
+  display: block;
+}
+.vi-agenda time small {
+  font-size: 10px;
+}
+.vi-agenda img {
+  width: 62px;
+  height: 78px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.vi-agenda > button > span {
+  flex: 1;
+  min-width: 0;
+}
+.vi-agenda > button > span strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.35;
+  margin: 5px 0;
+}
+.vi-agenda > button > span small {
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+@media (max-width: 650px) {
+  .vi-detail-layout {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .vi-detail-layout .vi-art {
+    aspect-ratio: 1.1;
+  }
+  .vi-heading h1 {
+    font-size: 32px;
+  }
+  .vi-grid {
+    gap: 28px;
+  }
+  .vi-overlay {
+    padding: 20px;
+  }
+  .vi-overlay h2 {
+    font-size: 27px;
+  }
+  .vi-dialog {
+    width: calc(100% - 16px) !important;
+    max-height: 95dvh;
+  }
+  .vi-editor-body {
+    padding: 20px;
+  }
+  .vi-calendar-toolbar h2 {
+    font-size: 18px;
+  }
+  .vi-agenda > button {
+    gap: 10px;
+    padding: 10px;
+  }
+  .vi-art {
+    aspect-ratio: 1.3;
+  }
+}
+.vi-brand-badge {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  text-align: left;
+}
+.vi-brand-badge > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--spotlight-soft);
+  color: var(--spotlight);
+  font-size: 12px;
+  font-weight: 700;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.vi-brand-badge img {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  padding: 4px;
+  background: #fff;
+}
+.vi-brand-badge strong {
+  font-size: 13px;
+  line-height: 1.3;
+  flex: 1;
+}
+.vi-brand-badge small {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  margin-top: 3px;
+}
+.vi-brand-badge > svg {
+  color: var(--muted-foreground);
+}
+.vi-brand-identity {
+  padding: 25px;
+  border-radius: 20px;
+  background: var(--muted);
+  margin: 0 0 30px;
+}
+.vi-brand-identity > div > small {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--primary);
+}
+.vi-brand-identity h2 {
+  font-size: 29px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  margin: 10px 0;
+}
+.vi-brand-identity p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.vi-logo-editor {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 24px 0;
+}
+.vi-logo-preview {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--spotlight-soft);
+  color: var(--spotlight);
+  font-size: 26px;
+  font-weight: 650;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.vi-logo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #fff;
+  padding: 6px;
+}
+.vi-logo-editor strong {
+  font-size: 16px;
+}
+.vi-logo-editor p {
+  font-size: 12px;
+  margin: 6px 0 10px;
+}
+.vi-brand-identity .vi-logo-note {
+  font-size: 11px;
+  max-width: 75ch;
+}
+.vi-brand-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin-top: 20px;
+}
+.vi-brand-links a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--primary);
+  min-height: 40px;
+}
+
+.vi-business-pal {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(230px, 1fr);
+  gap: 28px;
+  max-width: 1100px;
+  margin: 24px auto 36px;
+  padding: 28px;
+  background: var(--studio-panel, var(--card));
+  border-radius: 22px;
+  border: 1px solid var(--border);
+}
+.vi-business-pal h2 {
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.1;
+  letter-spacing: -1px;
+  margin: 10px 0;
+}
+.vi-business-pal p,
+.vi-settings-intro p {
+  color: var(--muted-foreground);
+  line-height: 1.55;
+  font-size: 14px;
+}
+.vi-business-pal-copy > small {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: var(--spotlight);
+}
+.vi-business-pal label {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 650;
+  margin: 16px 0;
+}
+.vi-business-pal input,
+.vi-business-pal textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  padding: 12px;
+  color: var(--foreground);
+  font-weight: 400;
+}
+.vi-business-pal textarea {
+  min-height: 108px;
+  resize: vertical;
+}
+.vi-business-pal-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  padding: 20px;
+  background: var(--spotlight-soft);
+  border-radius: 18px;
+}
+.vi-business-pal-preview img {
+  width: min(100%, 260px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.vi-pal-silhouette {
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: var(--background);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  color: var(--spotlight);
+  font-size: 13px;
+}
+.vi-pal-prompts,
+.vi-settings-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vi-pal-prompts button,
+.vi-settings-links a {
+  padding: 9px 11px;
+  background: var(--muted);
+  border-radius: 9px;
+  font-size: 12px;
+}
+.vi-settings-intro {
+  max-width: 1100px;
+  margin: auto;
+  padding: 14px 0 25px;
+}
+.vi-settings-intro h1 {
+  font-size: 32px;
+  font-weight: 750;
+  letter-spacing: -1px;
+}
+.vi-living-portrait {
+  animation: vi-pal-breathe 7s ease-in-out infinite;
+}
+.vi-business-pal[data-reduced-motion="true"] .vi-living-portrait {
+  animation: none;
+}
+@keyframes vi-pal-breathe {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(1deg);
+  }
+}
+.vi-author img {
+  animation: vi-pal-breathe 8s ease-in-out infinite;
+}
+.vi-author:hover img {
+  animation-duration: 3s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vi-living-portrait,
+  .vi-author img {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .vi-author img {
+  animation: none;
+}
+@media (max-width: 700px) {
+  .vi-business-pal {
+    grid-template-columns: 1fr;
+    padding: 20px;
+  }
+  .vi-business-pal-preview {
+    grid-row: 1;
+  }
+  .vi-business-pal-preview img {
+    width: 180px;
+  }
+  .studio-topbar .vi-brand-badge {
+    max-width: 180px;
+  }
+  .studio-topbar .vi-brand-badge small {
+    display: none;
+  }
+}
+
+[data-studio-motion="reduce"] .vi-living-portrait,
+[data-studio-motion="reduce"] .vi-author img {
+  animation: none;
+}

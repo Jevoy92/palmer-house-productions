@@ -1,0 +1,808 @@
+import { supabase } from "@/lib/supabase/client";
+import { StudioBrandBadge } from "./StudioBrandIdentity";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  type ReactNode,
+} from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  ArrowRight,
+  ArrowLeft,
+  ThumbsUp,
+  ThumbsDown,
+  Search,
+  Layers,
+  CalendarDays,
+  Check,
+  Copy,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+} from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useStudio } from "./StudioProvider";
+import { palDirectory } from "@/lib/pal-directory";
+import {
+  currentInspirations,
+  inspirationPals,
+  type Inspiration,
+  type InspirationSnapshot,
+} from "@/lib/studio-inspiration";
+import "./studio-inspiration.css";
+const empty: InspirationSnapshot = { ideas: [], slots: [] };
+const localDate = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const label = (
+  date: string,
+  options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" },
+) => new Date(date + "T12:00:00").toLocaleDateString(undefined, options);
+type Experience = {
+  snapshot: InspirationSnapshot;
+  busy: boolean;
+  message: string;
+  load: () => Promise<void>;
+  prepare: () => Promise<void>;
+  mutate: (payload: Record<string, unknown>) => Promise<{ updatedAt?: string }>;
+};
+const Context = createContext<Experience | null>(null);
+export function StudioInspirationProvider({ children }: { children: ReactNode }) {
+  const { workspace, session, brand, refresh } = useStudio();
+  const [snapshot, setSnapshot] = useState(empty);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const scope = workspace?.id;
+  const accessToken = session?.access_token;
+  const active = useRef(scope);
+  active.current = scope;
+  const running = useRef(false);
+  useEffect(() => {
+    active.current = scope;
+    return () => {
+      active.current = undefined;
+    };
+  }, [scope]);
+  const api = useCallback(
+    async (payload: Record<string, unknown>) => {
+      if (!scope || !accessToken) throw new Error("Choose your Studio workspace.");
+      const response = await fetch("/api/studio/inspiration", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ ...payload, workspaceId: scope }),
+      });
+      const value = await response.json();
+      if (!response.ok) throw new Error(value.error || "Your ideas could not load.");
+      return value;
+    },
+    [scope, accessToken],
+  );
+  const load = useCallback(async () => {
+    const value = await api({ action: "snapshot" });
+    if (active.current === scope) setSnapshot(value);
+  }, [api, scope]);
+  const prepare = useCallback(async () => {
+    if (running.current || !scope) return;
+    running.current = true;
+    setBusy(true);
+    setMessage("Your Pals are shaping eight different starting points…");
+    try {
+      for (let n = 0; n < 16; n++) {
+        if (active.current !== scope) break;
+        const result = await api({ action: "prepare", today: localDate() });
+        if (active.current !== scope) break;
+        if (result.status === "paused" || result.status === "needs_brand") {
+          setMessage(result.message);
+          break;
+        }
+        if (result.status === "idle") {
+          setMessage("");
+          break;
+        }
+        setMessage(
+          `${String(result.pal || "Your Pal").replace(/^./, (s: string) => s.toUpperCase())} · ${result.status === "image_pending" ? "creating a thumbnail concept" : "your idea is ready"}`,
+        );
+        await load();
+      }
+      await refresh();
+    } catch (error) {
+      if (active.current === scope)
+        setMessage(error instanceof Error ? error.message : "Your Pals will try again.");
+    } finally {
+      running.current = false;
+      if (active.current === scope) {
+        setBusy(false);
+        await load().catch(() => {});
+      }
+    }
+  }, [api, load, refresh, scope]);
+  useEffect(() => {
+    setSnapshot(empty);
+    setMessage("");
+    void load().catch((e) => setMessage(e.message));
+    const timer = setInterval(() => void load().catch(() => {}), 30000);
+    return () => clearInterval(timer);
+  }, [load]);
+  useEffect(() => {
+    if (!scope) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const channel = supabase.channel(`visual-studio:${scope}`);
+    for (const table of [
+      "studio_inspirations",
+      "studio_inspiration_feedback",
+      "brand_profiles",
+      "calendar_items",
+      "campaign_assets",
+    ]) {
+      channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table, filter: `workspace_id=eq.${scope}` },
+        () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            void load().catch(() => {});
+            void refresh();
+          }, 400);
+        },
+      );
+    }
+    channel.subscribe();
+    return () => {
+      clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [scope, load, refresh]);
+  const kickoff = useRef("");
+  useEffect(() => {
+    if (scope && brand?.business_name && brand?.description && kickoff.current !== scope) {
+      kickoff.current = scope;
+      void prepare();
+    }
+  }, [scope, brand?.business_name, brand?.description, prepare]);
+  const mutate = async (payload: Record<string, unknown>) => {
+    const result = await api(payload);
+    await load();
+    await refresh();
+    if (
+      (payload.action === "save" && payload.planned) ||
+      (payload.action === "feedback" && payload.vote === -1)
+    )
+      void prepare();
+    return result;
+  };
+  return (
+    <Context.Provider value={{ snapshot, busy, message, load, prepare, mutate }}>
+      {children}
+    </Context.Provider>
+  );
+}
+function useExperience() {
+  const value = useContext(Context);
+  if (!value) throw new Error("Visual Studio context required");
+  return value;
+}
+function Portrait({ idea }: { idea: Inspiration }) {
+  const pal = palDirectory[idea.pal];
+  return (
+    <div className="vi-author">
+      <img src={pal.headshot} alt="" />
+      <span>
+        <strong>{pal.name}</strong>
+        <small style={{ color: pal.color }}>▸ {pal.role}</small>
+      </span>
+    </div>
+  );
+}
+function Cover({ idea, wide = false }: { idea: Inspiration; wide?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [idea.image_url]);
+  return (
+    <div className={`vi-art ${wide ? "wide" : ""}`}>
+      {idea.image_url && !failed ? (
+        <img
+          src={idea.image_url}
+          alt={`Thumbnail concept: ${idea.body.title}`}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <div className="vi-image-pending">
+          <RefreshCw size={24} />
+          <span>Thumbnail temporarily unavailable</span>
+        </div>
+      )}
+      <span className="vi-concept">Thumbnail concept</span>
+      <div className="vi-overlay">
+        <small>
+          {idea.body.channel} · {idea.body.format}
+        </small>
+        <h2>{idea.body.title}</h2>
+      </div>
+    </div>
+  );
+}
+function Progress() {
+  const { busy, message, prepare, snapshot } = useExperience();
+  const count = currentInspirations(snapshot).length;
+  if (!busy && !message && count >= 8) return null;
+  return (
+    <div className="vi-progress" role="status">
+      <strong>
+        {busy
+          ? "Your crew is on it."
+          : count
+            ? `${count} visual ideas ready`
+            : "Let’s fill your Studio."}
+      </strong>
+      <p>
+        {message ||
+          "Your Pals turn your Brand DNA into eight distinct ideas with thumbnail concepts."}
+      </p>
+      <div className="vi-crew">
+        {inspirationPals.map((p) => (
+          <img
+            key={p}
+            src={palDirectory[p].headshot}
+            className={snapshot.slots.find((s) => s.pal === p)?.current_id ? "ready" : ""}
+            alt={palDirectory[p].name}
+          />
+        ))}
+      </div>
+      {!busy && (
+        <button onClick={() => void prepare()}>
+          Prepare my ideas <ArrowRight size={16} />
+        </button>
+      )}
+      <small>
+        Included suggestions are bounded by your membership’s automatic preparation allowance. Saved
+        work is always kept.
+      </small>
+    </div>
+  );
+}
+export function StudioVisualIdeas({ compact = false }: { compact?: boolean }) {
+  const { snapshot, mutate } = useExperience();
+  const { brand } = useStudio();
+  const [filter, setFilter] = useState("All");
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [reason, setReason] = useState<Inspiration | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const current = currentInspirations(snapshot);
+  const pool =
+    filter === "Saved"
+      ? snapshot.ideas.filter((i) => i.vote === 1 || i.state === "planned")
+      : current;
+  const ideas = pool
+    .filter(
+      (i) =>
+        (["All", "Saved"].includes(filter) || i.body.lane === filter.toLowerCase()) &&
+        `${i.body.title} ${i.body.caption}`.toLowerCase().includes(search.toLowerCase()),
+    )
+    .slice(0, compact ? 2 : 200);
+  const vote = async (i: Inspiration, value: number, why = "") => {
+    setSaving(true);
+    try {
+      await mutate({
+        action: "feedback",
+        id: i.id,
+        vote: i.vote === value ? 0 : value,
+        reason: why,
+      });
+      setReason(null);
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <section className="vi-studio">
+      <header className="vi-heading">
+        <StudioBrandBadge />
+        <h1>{compact ? "Your Pals. Already on it." : "A spark worth making."}</h1>
+        <p>Fresh perspectives. A starting point you can make your own.</p>
+      </header>
+      {!compact && (
+        <>
+          <Link className="vi-campaign-shortcut" to="/studio/campaigns">
+            <Layers size={22} />
+            <span>
+              <strong>
+                {new Set(current.map((i) => i.campaign_id)).size} campaigns from your crew
+              </strong>
+              <small>Eight different angles. One business: yours.</small>
+            </span>
+            <ArrowRight size={18} />
+          </Link>
+          <div className="vi-filters">
+            {["All", "Saved", "Spotlight", "Reel", "Evergreen", "System"].map((f) => (
+              <button key={f} aria-pressed={f === filter} onClick={() => setFilter(f)}>
+                {f}
+              </button>
+            ))}
+          </div>
+          <label className="vi-search">
+            <Search size={17} />
+            <input
+              placeholder="Find a good idea…"
+              aria-label="Find an idea"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+        </>
+      )}
+      <Progress />
+      {error && <p role="alert">{error}</p>}
+      <div className="vi-grid">
+        {ideas.map((i) => (
+          <article className="vi-idea" key={i.id}>
+            <Portrait idea={i} />
+            <button
+              className="vi-open"
+              onClick={() => setSelected(i.id)}
+              aria-label={`Develop ${i.body.title}`}
+            >
+              <Cover idea={i} />
+            </button>
+            <p className="vi-hook">“{i.body.hook}”</p>
+            <div className="vi-card-actions">
+              <button className="vi-make" onClick={() => setSelected(i.id)}>
+                Make it yours <ArrowRight size={17} />
+              </button>
+              <button
+                disabled={saving}
+                aria-label={`More like ${i.body.title}`}
+                aria-pressed={i.vote === 1}
+                onClick={() => void vote(i, 1)}
+              >
+                <ThumbsUp size={18} />
+              </button>
+              <button
+                disabled={saving}
+                aria-label={`Change this idea: ${i.body.title}`}
+                aria-pressed={i.vote === -1}
+                onClick={() => (i.vote === -1 ? void vote(i, -1) : setReason(i))}
+              >
+                <ThumbsDown size={18} />
+              </button>
+            </div>
+            <small className="vi-date">
+              <CalendarDays size={13} />
+              {i.state === "planned" ? "Planned" : "Suggested"} · {label(i.suggested_date)} ·{" "}
+              {i.body.minutes} min to prepare
+            </small>
+          </article>
+        ))}
+      </div>
+      {!ideas.length && current.length > 0 && (
+        <p>No ideas match this filter. Try All to see your crew’s suggestions.</p>
+      )}
+      <Dialog open={!!reason} onOpenChange={(open) => !open && setReason(null)}>
+        <DialogContent>
+          <DialogTitle>What should your Pal change?</DialogTitle>
+          <p>A little context helps. This stays with this business.</p>
+          {["Not relevant", "Wrong tone", "Too much effort", "Already covered", ""].map((r) => (
+            <button
+              className="secondary-action"
+              disabled={saving}
+              key={r}
+              onClick={() => reason && void vote(reason, -1, r)}
+            >
+              {r || "Just try a different angle"}
+            </button>
+          ))}
+        </DialogContent>
+      </Dialog>
+      <IdeaDialog id={selected} close={() => setSelected(null)} />
+    </section>
+  );
+}
+function IdeaDialog({ id, close }: { id: string | null; close: () => void }) {
+  const { snapshot } = useExperience();
+  const item = snapshot.ideas.find((i) => i.id === id);
+  return (
+    <Dialog open={!!item} onOpenChange={(open) => !open && close()}>
+      <DialogContent className="vi-dialog">
+        <DialogTitle className="sr-only">{item?.body.title || "Your idea"}</DialogTitle>
+        {item && <PostEditor key={item.id} idea={item} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+function PostEditor({ idea }: { idea: Inspiration }) {
+  const { mutate } = useExperience();
+  const [step, setStep] = useState(0);
+  const [body, setBody] = useState(idea.body);
+  const [checks, setChecks] = useState(idea.checks);
+  const [date, setDate] = useState(idea.suggested_date);
+  const [version, setVersion] = useState(idea.updated_at);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async (planned = false) => {
+    setBusy(true);
+    try {
+      const result = await mutate({
+        action: "save",
+        id: idea.id,
+        expectedUpdatedAt: version,
+        body,
+        checks,
+        date,
+        planned,
+        publishAt: new Date(`${date}T12:00:00`).toISOString(),
+      });
+      if (result.updatedAt) setVersion(result.updatedAt);
+      setMessage(
+        planned
+          ? "Saved to your plan. Nothing is published automatically."
+          : "Your changes are saved across your Studio.",
+      );
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="vi-studio vi-editor">
+      <Cover idea={{ ...idea, body }} wide />
+      <div className="vi-editor-body">
+        <Portrait idea={idea} />
+        <div className="vi-workflow">
+          {["Brief", "Make", "Plan"].map((s, n) => (
+            <button aria-pressed={n === step} key={s} onClick={() => setStep(n)}>
+              <small>0{n + 1}</small>
+              {s}
+            </button>
+          ))}
+        </div>
+        {step === 0 ? (
+          <>
+            <label>
+              Post title
+              <input
+                value={body.title}
+                maxLength={140}
+                onChange={(e) => setBody({ ...body, title: e.target.value })}
+              />
+            </label>
+            <label>
+              Your opening line
+              <textarea
+                rows={2}
+                value={body.hook}
+                onChange={(e) => setBody({ ...body, hook: e.target.value })}
+              />
+            </label>
+            <aside className="vi-pal-note">
+              <strong>Why {palDirectory[idea.pal].name} chose this</strong>
+              <p>{body.why}</p>
+            </aside>
+            <label>
+              Caption draft
+              <textarea
+                rows={7}
+                value={body.caption}
+                onChange={(e) => setBody({ ...body, caption: e.target.value })}
+              />
+            </label>
+            <button
+              className="vi-text-button"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(body.caption)
+                  .then(() => setMessage("Caption copied."))
+                  .catch(() => setMessage("Select the caption to copy it."))
+              }
+            >
+              <Copy size={15} /> Copy caption
+            </button>
+          </>
+        ) : step === 1 ? (
+          <>
+            <h2>Three shots. You’ve got this.</h2>
+            <p>Use your own footage. The cover is a visual direction.</p>
+            <div className="vi-shots">
+              {body.shots.map((shot, n) => (
+                <label key={n}>
+                  <input
+                    type="checkbox"
+                    checked={checks.includes(n)}
+                    onChange={() =>
+                      setChecks(checks.includes(n) ? checks.filter((v) => v !== n) : [...checks, n])
+                    }
+                  />
+                  <span>0{n + 1}</span>
+                  {shot}
+                </label>
+              ))}
+            </div>
+            <progress max={3} value={checks.length} />
+            <small>{checks.length}/3 shots prepared</small>
+          </>
+        ) : (
+          <>
+            <h2>Give it a place in your week.</h2>
+            <p>A suggested date is a starting point. Choose what works for you.</p>
+            <label>
+              Planned date
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </label>
+            <p>
+              {body.channel} · {body.format}
+            </p>
+            <button className="vi-primary" disabled={busy || !date} onClick={() => void save(true)}>
+              Save to my plan <Check size={17} />
+            </button>
+            <small>You finish posting from your social account. Planning does not publish.</small>
+          </>
+        )}
+        <div className="vi-editor-actions">
+          <button disabled={busy} className="vi-primary" onClick={() => void save()}>
+            Save changes
+          </button>
+          {step < 2 && (
+            <button onClick={() => setStep(step + 1)}>
+              Next: {step === 0 ? "Make" : "Plan"} <ArrowRight size={16} />
+            </button>
+          )}
+        </div>
+        <p role="status">{message}</p>
+      </div>
+    </div>
+  );
+}
+export function StudioVisualCampaigns() {
+  const { snapshot } = useExperience();
+  const current = currentInspirations(snapshot);
+  return (
+    <section className="vi-studio">
+      <header className="vi-heading">
+        <small>CAMPAIGNS</small>
+        <h1>A bigger picture.</h1>
+        <p>Eight perspectives. Ideas that work together toward a goal.</p>
+      </header>
+      <Progress />
+      <div className="vi-grid">
+        {current.map((i) => (
+          <Link
+            className="vi-campaign"
+            to="/studio/campaigns/$campaignId"
+            params={{ campaignId: i.campaign_id }}
+            key={i.pal}
+          >
+            <Cover idea={i} wide />
+            <div className="vi-campaign-body">
+              <Portrait idea={i} />
+              <h2>{i.body.campaign}</h2>
+              <p>{i.body.goal}</p>
+              <span>
+                {snapshot.ideas.filter((a) => a.campaign_id === i.campaign_id).length} prepared
+                posts <ArrowRight size={16} />
+              </span>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+export function StudioVisualCampaign({
+  campaignId,
+  fallback,
+}: {
+  campaignId?: string;
+  fallback: ReactNode;
+}) {
+  const { snapshot } = useExperience();
+  const [selected, setSelected] = useState<string | null>(null);
+  const items = snapshot.ideas.filter((i) => i.campaign_id === campaignId);
+  const idea = items[0];
+  if (!idea) return <>{fallback}</>;
+  return (
+    <section className="vi-studio vi-campaign-detail">
+      <Link to="/studio/campaigns" className="vi-back">
+        <ArrowLeft size={17} /> Campaigns
+      </Link>
+      <div className="vi-detail-layout">
+        <Cover idea={idea} />
+        <div>
+          <Portrait idea={idea} />
+          <h1>{idea.body.campaign}</h1>
+          <p>{idea.body.goal}</p>
+          <aside className="vi-pal-note">
+            <strong>A note from {palDirectory[idea.pal].name}</strong>
+            <p>{idea.body.why}</p>
+          </aside>
+          <small>WHO IT’S FOR</small>
+          <p>{idea.body.audience}</p>
+          <button className="vi-primary" onClick={() => setSelected(idea.id)}>
+            Make the first post <ArrowRight size={17} />
+          </button>
+        </div>
+      </div>
+      <h2>Start here. Build from here.</h2>
+      <div className="vi-grid">
+        {items.map((i) => (
+          <button className="vi-followup" key={i.id} onClick={() => setSelected(i.id)}>
+            <img src={i.image_url} alt="" />
+            <span>
+              <small>
+                {i.body.channel} · {i.state}
+              </small>
+              <strong>{i.body.title}</strong>
+            </span>
+            <ArrowRight size={17} />
+          </button>
+        ))}
+      </div>
+      <h2>Where this could go next</h2>
+      {idea.body.followups.map((f, n) => (
+        <div className="vi-next" key={f}>
+          <span>0{n + 2}</span>
+          <p>
+            {f}
+            <small>Follow-up direction · develop with your Pal</small>
+          </p>
+        </div>
+      ))}
+      <IdeaDialog id={selected} close={() => setSelected(null)} />
+    </section>
+  );
+}
+export function StudioVisualCalendar() {
+  const { snapshot } = useExperience();
+  const { calendar } = useStudio();
+  const [focus, setFocus] = useState(localDate());
+  const [mode, setMode] = useState<"Week" | "Month">("Week");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(null);
+  const base = new Date(focus + "T12:00:00");
+  if (mode === "Week") base.setDate(base.getDate() - base.getDay());
+  else {
+    base.setDate(1);
+    base.setDate(base.getDate() - base.getDay());
+  }
+  const dates = Array.from({ length: mode === "Week" ? 7 : 42 }, (_, n) => {
+    const d = new Date(base);
+    d.setDate(d.getDate() + n);
+    return localDate(d);
+  });
+  const active = currentInspirations(snapshot).filter((i) => i.state === "suggested");
+  const rows = [
+    ...active.map((i) => ({
+      id: i.id,
+      date: i.suggested_date,
+      title: i.body.title,
+      channel: i.body.channel,
+      image: i.image_url,
+      pal: i.pal,
+      status: "Suggested",
+      idea: i.id,
+    })),
+    ...calendar.map((c) => {
+      const i = snapshot.ideas.find((i) => i.id === c.asset_id);
+      return {
+        id: c.id,
+        date: localDate(new Date(c.publish_at)),
+        title: c.title,
+        channel: c.channel,
+        image: i?.image_url,
+        pal: i?.pal,
+        status: c.status,
+        idea: i?.id,
+      };
+    }),
+  ]
+    .filter((r) => (day ? r.date === day : dates.includes(r.date)))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const move = (delta: number) => {
+    const d = new Date(focus + "T12:00:00");
+    if (mode === "Week") d.setDate(d.getDate() + delta * 7);
+    else {
+      d.setDate(1);
+      d.setMonth(d.getMonth() + delta);
+    }
+    setFocus(localDate(d));
+    setDay(null);
+  };
+  return (
+    <section className="vi-studio vi-calendar">
+      <header className="vi-heading">
+        <small>YOUR RHYTHM</small>
+        <h1>Room for good ideas.</h1>
+        <p>Your Pals penciled in a starting plan. Make it yours.</p>
+      </header>
+      <div className="vi-calendar-toolbar">
+        <h2>{label(focus, { month: "long", year: "numeric" })}</h2>
+        <div>
+          {(["Week", "Month"] as const).map((m) => (
+            <button
+              key={m}
+              aria-pressed={mode === m}
+              onClick={() => {
+                setMode(m);
+                setDay(null);
+              }}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="vi-calendar-nav">
+        <button aria-label="Previous period" onClick={() => move(-1)}>
+          <ChevronLeft />
+        </button>
+        <button
+          onClick={() => {
+            setFocus(localDate());
+            setDay(null);
+          }}
+        >
+          Today
+        </button>
+        <button aria-label="Next period" onClick={() => move(1)}>
+          <ChevronRight />
+        </button>
+      </div>
+      <div className="vi-days">
+        {dates.map((d) => (
+          <button aria-pressed={day === d} key={d} onClick={() => setDay(day === d ? null : d)}>
+            <small>{label(d, { weekday: "narrow" })}</small>
+            <strong>{label(d, { day: "numeric" })}</strong>
+            <span>
+              {active
+                .filter((i) => i.suggested_date === d)
+                .slice(0, 3)
+                .map((i) => (
+                  <i key={i.id} style={{ background: palDirectory[i.pal].color }} />
+                ))}
+              {calendar.some((c) => localDate(new Date(c.publish_at)) === d) && (
+                <i className="planned" />
+              )}
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="vi-legend">○ Pal suggestions · ● Your confirmed plan</p>
+      <div className="vi-agenda">
+        {rows.map((r) => (
+          <button key={r.id} disabled={!r.idea} onClick={() => setSelected(r.idea || null)}>
+            <time>
+              <strong>{label(r.date, { day: "numeric" })}</strong>
+              <small>{label(r.date, { weekday: "short" })}</small>
+            </time>
+            {r.image ? <img src={r.image} alt="" /> : <CalendarDays size={24} />}
+            <span>
+              <small>
+                {r.status} {r.pal ? `· ${palDirectory[r.pal].name}` : ""}
+              </small>
+              <strong>{r.title}</strong>
+              <small>{r.channel}</small>
+            </span>
+            {r.idea && <ArrowRight size={17} />}
+          </button>
+        ))}
+      </div>
+      {!rows.length && (
+        <p>No items on these dates. Choose another week or prepare your next ideas below.</p>
+      )}
+      <Progress />
+      <p className="vi-legend">
+        Suggestions are not scheduled social posts. Nothing publishes without you.
+      </p>
+      <IdeaDialog id={selected} close={() => setSelected(null)} />
+    </section>
+  );
+}

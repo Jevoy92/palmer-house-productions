@@ -99,7 +99,11 @@ export async function parseStructured<T extends z.ZodTypeAny>(
 }
 
 /** Gateway image output stays on the server; callers receive validated bytes. */
-export async function generateStudioImage(prompt: string) {
+export async function generateStudioImage(
+  prompt: string,
+  brandLogo?: string,
+  referenceKind: "logo" | "character" = "logo",
+) {
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) throw new Error("Image generation is not configured for this project.");
   const limits = studioCallLimits();
@@ -114,7 +118,24 @@ export async function generateStudioImage(prompt: string) {
       max_completion_tokens: 2048,
       image_config: { image_size: limits.imageSize },
       modalities: ["image", "text"],
-      messages: [{ role: "user", content: boundedPrompt }],
+      messages: [
+        {
+          role: "user",
+          content: brandLogo
+            ? [
+                {
+                  type: "text",
+                  text:
+                    boundedPrompt +
+                    (referenceKind === "character"
+                      ? "\nThe attached image is the existing character. Preserve their recognizable face, identity and sculpted style while applying the requested changes. No text."
+                      : "\nThe attached image is the member’s real brand logo. Use it as a visual reference, preserving its recognizable shape and palette. Do not invent a different logo. Only the provided wordmark may appear as text."),
+                },
+                { type: "image_url", image_url: { url: brandLogo } },
+              ]
+            : boundedPrompt,
+        },
+      ],
     }),
     signal: AbortSignal.timeout(120000),
   });

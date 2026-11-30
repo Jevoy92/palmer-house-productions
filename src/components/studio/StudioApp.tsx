@@ -1,3 +1,12 @@
+import { StudioSettingsOverview } from "./StudioBusinessPal";
+import { StudioBrandIdentity } from "./StudioBrandIdentity";
+import {
+  StudioInspirationProvider,
+  StudioVisualIdeas,
+  StudioVisualCampaigns,
+  StudioVisualCampaign,
+  StudioVisualCalendar,
+} from "./StudioInspiration";
 import { useJanuaryCampaign } from "@/hooks/use-january-campaign";
 import { JANUARY_CAMPAIGN, studioJanuaryPrice } from "@/lib/january-campaign";
 import { StudioJourneyList } from "./StudioJourney";
@@ -307,10 +316,12 @@ function StudioGate({
   if (!studio.workspace) return <Onboarding />;
   return (
     <StudioCreditsProvider key={studio.workspace.id}>
-      <NewsletterSignupConsent />
-      <StudioShell view={view === "work" ? workTab || "campaigns" : view}>
-        {renderView(view, campaignId, conversationId, workTab)}
-      </StudioShell>
+      <StudioInspirationProvider>
+        <NewsletterSignupConsent />
+        <StudioShell view={view === "work" ? workTab || "campaigns" : view}>
+          {renderView(view, campaignId, conversationId, workTab)}
+        </StudioShell>
+      </StudioInspirationProvider>
     </StudioCreditsProvider>
   );
 }
@@ -1152,19 +1163,68 @@ function renderView(
 ) {
   if (view === "work") return <MyWork tab={workTab || "campaigns"} />;
   if (view === "engine") return <ContentEngine />;
-  if (view === "home") return <Dashboard />;
-  if (view === "feed") return <StudioFeed />;
+  if (view === "home")
+    return (
+      <>
+        <StudioVisualIdeas compact />
+        <details className="mt-12">
+          <summary className="cursor-pointer text-sm font-semibold">
+            Workspace overview & tools
+          </summary>
+          <Dashboard />
+        </details>
+      </>
+    );
+  if (view === "feed")
+    return (
+      <>
+        <StudioVisualIdeas compact />
+        <div className="mt-12">
+          <StudioFeed />
+        </div>
+      </>
+    );
   if (view === "assistant" || view === "conversations")
     return <StudioAssistant conversationId={conversationId} />;
   if (view === "roadmap") return <VideoRoadmap />;
   if (view === "success") return <MemberSuccess />;
-  if (view === "brand") return <BrandStudio />;
+  if (view === "brand")
+    return (
+      <>
+        <StudioBrandIdentity />
+        <BrandStudio />
+      </>
+    );
   if (view === "ideas") return <IdeasBoard />;
   if (view === "campaigns") return <Campaigns />;
-  if (view === "campaign") return <CampaignDetail campaignId={campaignId} />;
+  if (view === "campaign")
+    return (
+      <StudioVisualCampaign
+        campaignId={campaignId}
+        fallback={<CampaignDetail campaignId={campaignId} />}
+      />
+    );
   if (view === "library") return <Library />;
-  if (view === "calendar") return <CalendarView />;
-  if (view === "settings") return <SettingsView />;
+  if (view === "calendar")
+    return (
+      <>
+        <StudioVisualCalendar />
+        <details className="mt-10">
+          <summary className="cursor-pointer text-sm font-semibold">
+            Manage all calendar entries
+          </summary>
+          <CalendarView />
+        </details>
+      </>
+    );
+  if (view === "settings")
+    return (
+      <>
+        <StudioSettingsOverview />
+        <StudioBrandIdentity />
+        <SettingsView />
+      </>
+    );
   if (view === "billing") return <BillingView />;
   return <Dashboard />;
 }
@@ -1589,17 +1649,14 @@ function Dashboard() {
 function IdeasBoard() {
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">My Ideas</h1>
-        <Link to="/studio/campaigns" className="secondary-action">
-          Campaigns <ArrowRight size={16} />
-        </Link>
-      </div>
-      <p className="mt-3 text-sm text-muted-foreground">
-        Keep a good thought. Shape it with a Pal. Come back when you’re ready to make it.
-      </p>
-      <StudioJourneyList />
-      <StudioIdeasBoard />
+      <StudioVisualIdeas />
+      <details className="mt-12">
+        <summary className="cursor-pointer text-sm font-semibold">
+          Your existing drafts, sparks and production work
+        </summary>
+        <StudioJourneyList />
+        <StudioIdeasBoard />
+      </details>
     </>
   );
 }
@@ -1608,8 +1665,10 @@ function Campaigns() {
   const { campaigns } = useStudio();
   return (
     <div className="mx-auto max-w-[88rem]">
+      <StudioVisualCampaigns />
+      <div className="mt-12" />
       <PageIntro
-        eyebrow="Campaigns"
+        eyebrow="Your other campaigns"
         title="Everything we have built together."
         action={
           <Link to="/studio/create" className="primary-action">
@@ -1619,7 +1678,18 @@ function Campaigns() {
         }
       />
       <div className="mt-8">
-        <CampaignList campaigns={campaigns} expanded />
+        <CampaignList
+          campaigns={campaigns.filter(
+            (c) =>
+              !(
+                c.strategy &&
+                typeof c.strategy === "object" &&
+                !Array.isArray(c.strategy) &&
+                c.strategy.inspiration
+              ),
+          )}
+          expanded
+        />
         {!campaigns.length && (
           <div className="studio-card">
             <EmptyState
@@ -4646,9 +4716,16 @@ function SettingsView() {
     useStudio();
 
   const { guide, setGuide } = useGuide();
-  const [tab, setTab] = useState<"workspace" | "memory" | "team" | "usage" | "account">(
-    "workspace",
+  const [tab, setTab] = useState<"workspace" | "memory" | "team" | "usage" | "account">(() =>
+    typeof window !== "undefined" && window.location.hash === "#memory" ? "memory" : "workspace",
   );
+  useEffect(() => {
+    const change = () => {
+      if (window.location.hash === "#memory") setTab("memory");
+    };
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
   const [draft, setDraft] = useState({
     full_name: profile?.full_name || (user?.user_metadata?.full_name as string) || "Studio Member",
     job_title: profile?.job_title || "",

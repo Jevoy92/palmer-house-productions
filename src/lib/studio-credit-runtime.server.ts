@@ -41,13 +41,16 @@ export type ProviderUsage = {
 };
 type Run = {
   id: string;
-  operation: StudioCreditOperation | "automatic_feed";
+  operation: StudioCreditOperation | "automatic_feed" | "automatic_idea" | "automatic_visual";
   ceiling: number;
   audioSeconds?: number;
   calls: ProviderUsage[];
 };
 const context = new AsyncLocalStorage<Run>();
-const operationCeilings: Record<StudioCreditOperation | "automatic_feed", number> = {
+const operationCeilings: Record<
+  StudioCreditOperation | "automatic_feed" | "automatic_idea" | "automatic_visual",
+  number
+> = {
   chat: 0.005,
   directions: 0.015,
   analysis: 0.025,
@@ -57,6 +60,8 @@ const operationCeilings: Record<StudioCreditOperation | "automatic_feed", number
   avatar: 0.1,
   feed: 0.025,
   automatic_feed: 0.025,
+  automatic_idea: 0.025,
+  automatic_visual: 0.15,
   transcription: 0.01,
 };
 import { studioModelRates } from "./studio-model-rates";
@@ -130,7 +135,7 @@ export class StudioCreditReconciliationError extends Error {}
 
 export async function withStudioCredits<T>(
   auth: { accessToken: string; workspaceId: string },
-  operation: StudioCreditOperation | "automatic_feed",
+  operation: StudioCreditOperation | "automatic_feed" | "automatic_idea" | "automatic_visual",
   work: () => Promise<T>,
   metering?: { audioSeconds: number },
 ): Promise<T> {
@@ -150,7 +155,10 @@ export async function withStudioCredits<T>(
   ) as keyof typeof studioCreditAllowance;
   const allowance = studioCreditAllowance[plan];
   if (allowance === undefined) throw new Error("Your membership plan is unavailable.");
-  const automatic = operation === "automatic_feed";
+  const automatic =
+    operation === "automatic_feed" ||
+    operation === "automatic_idea" ||
+    operation === "automatic_visual";
   const voice =
     operation === "transcription"
       ? (await import("./studio-transcription")).studioVoiceQuote(metering?.audioSeconds || 0)
@@ -163,8 +171,8 @@ export async function withStudioCredits<T>(
     credit_count: automatic ? 0 : (voice?.credits ?? studioCreditOperations[operation].credits),
     cost_ceiling: ceiling,
     global_monthly_budget: studioGlobalBudget(),
-    workspace_monthly_budget: allowance * 0.005 + (plan === "trial" ? 0.1 : 0.5),
-    automatic_monthly_budget: plan === "trial" ? 0.1 : 0.5,
+    workspace_monthly_budget: allowance * 0.005 + (plan === "trial" ? 2 : 4),
+    automatic_monthly_budget: plan === "trial" ? 2 : 4,
     allowance,
   });
   if (reserved.error || !reserved.data)

@@ -1,3 +1,4 @@
+import { StudioBrandBadge } from "./StudioBrandIdentity";
 import { Link, useNavigate } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as MenuPrimitive from "@radix-ui/react-dropdown-menu";
@@ -5,6 +6,7 @@ import { motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import {
   MessageCircle,
+  Home,
   Newspaper,
   FolderOpen,
   Lightbulb,
@@ -36,13 +38,14 @@ import { StudioStartHere } from "./StudioStartHere";
 import { openStudioGuide } from "@/lib/studio-onboarding";
 
 const mainItems = [
-  { view: "assistant", label: "Chat", to: "/studio/conversations", icon: MessageCircle },
-  { view: "feed", label: "Feed", to: "/studio/feed", icon: Newspaper },
+  { view: "home", label: "Today", to: "/studio", icon: Home },
   { view: "ideas", label: "My Ideas", to: "/studio/ideas", icon: Lightbulb },
+  { view: "assistant", label: "Pals", to: "/studio/conversations", icon: MessageCircle },
   { view: "calendar", label: "Calendar", to: "/studio/calendar", icon: CalendarDays },
   { view: "library", label: "Library", to: "/studio/library", icon: Images },
 ] as const;
 const businessItems = [
+  { view: "feed", label: "Community feed", to: "/studio/feed", icon: Newspaper },
   { view: "campaigns", label: "Campaigns", to: "/studio/campaigns", icon: FolderOpen },
   { view: "brand", label: "Brand DNA", to: "/studio/brand", icon: Fingerprint },
   { view: "roadmap", label: "Video roadmap", to: "/studio/roadmap", icon: ListVideo },
@@ -60,10 +63,7 @@ function Navigation({ view, close }: { view: StudioView; close?: () => void }) {
   const pal = guide;
   return (
     <>
-      <div className="studio-workspace-label">
-        <span>{workspace?.name.slice(0, 1)}</span>
-        <strong>{workspace?.name}</strong>
-      </div>
+      <StudioBrandBadge onClick={close} />
       <Link
         to="/studio/conversations"
         className="studio-create-action"
@@ -199,9 +199,7 @@ export function StudioWorkspaceShell({
         Skip to workspace
       </a>
       <header className="studio-topbar">
-        <Link to="/studio/conversations" className="studio-wordmark">
-          <strong>Palmer House</strong> Studio
-        </Link>
+        <StudioBrandBadge />
         <form className="studio-global-search" onSubmit={submitSearch}>
           <Search size={17} />
           <input

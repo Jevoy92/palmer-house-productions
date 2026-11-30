@@ -264,7 +264,14 @@ export const generateStudioArtifact = createServerFn({ method: "POST" })
       if (input.kind === "image") {
         const image = await (
           await import("./ai.server")
-        ).generateStudioImage(assetImagePrompt(imageBrief!, input.prompt, knowledge));
+        ).generateStudioImage(
+          assetImagePrompt(imageBrief!, input.prompt, knowledge),
+          (
+            await (
+              await import("./studio-brand-logo.server")
+            ).loadStudioBrandLogo(client, data.workspaceId)
+          )?.dataUrl,
+        );
         ({ bytes, mimeType, extension } = image);
         content = input.prompt;
       } else {

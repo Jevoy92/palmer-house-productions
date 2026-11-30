@@ -150,6 +150,7 @@ function fixture() {
     from(table) {
       const filters = [];
       let limit = Infinity;
+      const exclusions = [];
       const call = { table, filters };
       state.calls.push(call);
       const chain = {
@@ -158,6 +159,10 @@ function fixture() {
         },
         eq(key, value) {
           filters.push([key, value]);
+          return chain;
+        },
+        neq(key, value) {
+          exclusions.push([key, value]);
           return chain;
         },
         order() {
@@ -187,9 +192,17 @@ function fixture() {
                       .slice(0, limit)
                   : table === "brand_profiles"
                     ? brand
-                    : table === "workspace_members"
-                      ? { role: "owner" }
-                      : [];
+                    : table === "studio_inspiration_feedback"
+                      ? (state.preferences || [])
+                          .filter(
+                            (row) =>
+                              filters.every(([key, value]) => row[key] === value) &&
+                              exclusions.every(([key, value]) => row[key] !== value),
+                          )
+                          .slice(0, limit)
+                      : table === "workspace_members"
+                        ? { role: "owner" }
+                        : [];
           return Promise.resolve({
             data,
             error: table === "workspace_memories" ? state.error : null,
@@ -357,4 +370,31 @@ test("Unicode memory budget matches PostgreSQL character counting", async () => 
   const snapshot = await loadWorkspaceMemory(client, workspaceId);
   assert.equal(snapshot.entries.length, 16);
   assert.equal(snapshot.entries[0].content, "🌱".repeat(1000));
+});
+
+test("idea reactions inform every Pal but stay within their business and clearable preference scope", async () => {
+  const { state, client } = fixture();
+  state.preferences = [
+    {
+      workspace_id: workspaceId,
+      vote: 1,
+      reason: "More useful",
+      studio_inspirations: { body: { title: "LOCAL_PREFERENCE", format: "Reel" }, pal: "kiana" },
+    },
+    {
+      workspace_id: workspaceId,
+      vote: 0,
+      reason: "",
+      studio_inspirations: { body: { title: "CLEARED_PREFERENCE" }, pal: "ryder" },
+    },
+    {
+      workspace_id: "other-business",
+      vote: -1,
+      reason: "Wrong tone",
+      studio_inspirations: { body: { title: "OTHER_BUSINESS" }, pal: "kareem" },
+    },
+  ];
+  const output = await loadWorkspaceKnowledge(client, workspaceId);
+  assert.match(output, /LOCAL_PREFERENCE/);
+  assert.doesNotMatch(output, /CLEARED_PREFERENCE|OTHER_BUSINESS/);
 });

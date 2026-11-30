@@ -4,8 +4,26 @@ import { palNames } from "./studio-model.ts";
 export const MobileRequest = z.object({
   version: z.literal(1),
   workspaceId: z.string().uuid(),
-  action: z.enum(["reply", "brief", "analyze", "memory", "saveMemory", "forgetMemory"]),
+  action: z.enum([
+    "reply",
+    "brief",
+    "analyze",
+    "memory",
+    "saveMemory",
+    "forgetMemory",
+    "credits",
+    "businessPal",
+    "saveBusinessPal",
+  ]),
   requestId: z.string().uuid().optional(),
+  palDesign: z
+    .object({
+      name: z.string().trim().min(1).max(60),
+      description: z.string().trim().min(8).max(1200),
+      path: z.string().max(600).optional(),
+      expectedUpdatedAt: z.string().max(80).optional(),
+    })
+    .optional(),
   conversationId: z.string().uuid().optional(),
   pal: z.enum(palNames).default("kiana"),
   question: z.string().trim().min(3).max(3000).optional(),
@@ -30,7 +48,7 @@ export const StudioBrief = z.object({
   caption: z.string().max(2000),
 });
 export function validateMobileAction(input: z.infer<typeof MobileRequest>) {
-  if (["reply", "brief", "analyze"].includes(input.action) && !input.requestId)
+  if (["reply", "brief", "analyze", "businessPal"].includes(input.action) && !input.requestId)
     throw new Error("A request identifier is required.");
   if (["reply", "brief"].includes(input.action) && !input.conversationId)
     throw new Error("Open a conversation first.");
@@ -41,5 +59,12 @@ export function validateMobileAction(input: z.infer<typeof MobileRequest>) {
     throw new Error("Reload this memory before editing.");
   if (input.action === "forgetMemory" && (!input.memory?.id || !input.memory.expectedRevision))
     throw new Error("Reload this memory before removing it.");
+  if (["businessPal", "saveBusinessPal"].includes(input.action) && !input.palDesign)
+    throw new Error("Describe your business Pal first.");
+  if (
+    input.action === "saveBusinessPal" &&
+    (!input.palDesign?.path || !input.palDesign.expectedUpdatedAt)
+  )
+    throw new Error("Preview your Pal before saving.");
   return input;
 }

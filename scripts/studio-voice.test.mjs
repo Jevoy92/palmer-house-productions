@@ -79,6 +79,9 @@ function mockClient(voice, error = null) {
           entry.filters.push([key, value]);
           return chain;
         },
+        neq() {
+          return chain;
+        },
         order() {
           return chain;
         },

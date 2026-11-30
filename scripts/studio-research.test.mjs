@@ -4,6 +4,7 @@ import {
   publicResearchURL,
   researchInput,
   collectBusinessResearch,
+  ResearchServiceError,
 } from "../src/lib/studio-research.ts";
 
 test("research accepts useful names while refusing private or credential-bearing URLs", () => {
@@ -69,4 +70,16 @@ test("a readable supplied page still works when search fails", async () => {
   });
   assert.equal(result.sources.length, 1);
   assert.match(result.notices[0], /search was unavailable/);
+});
+
+test("service configuration failures are not mislabeled as missing business information", async () => {
+  let calls = 0;
+  await assert.rejects(
+    collectBusinessResearch("https://studio.example.com", async () => {
+      calls++;
+      throw new ResearchServiceError("Research connection needs attention.");
+    }),
+    /connection needs attention/,
+  );
+  assert.equal(calls, 1, "stop before any further paid requests");
 });

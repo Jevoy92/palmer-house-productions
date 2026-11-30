@@ -1,15 +1,28 @@
-import { collectBusinessResearch } from "./studio-research";
+import { collectBusinessResearch, ResearchServiceError } from "./studio-research";
 import { beginStudioResearchCall } from "./studio-credit-runtime.server";
 
 /** One search and at most three ordinary scrapes. No crawl, agents, paid proxy, or retry loop. */
 async function firecrawl(action: "search" | "scrape", body: Record<string, unknown>) {
   const key = process.env.FIRECRAWL_API_KEY;
   const gatewayKey = process.env.LOVABLE_API_KEY;
-  if (!key || !gatewayKey)
-    throw new Error(
-      "Live business research is not connected yet. You can still enter your brand details.",
+  if (!key || !gatewayKey) {
+    console.error("Studio research unavailable", {
+      code: "configuration",
+      researchKeyPresent: Boolean(key),
+      gatewayKeyPresent: Boolean(gatewayKey),
+    });
+    throw new ResearchServiceError(
+      "Live research is temporarily unavailable because its connection needs attention. Your details are safe; you can enter them yourself for now.",
     );
-  beginStudioResearchCall(action);
+  }
+  try {
+    beginStudioResearchCall(action);
+  } catch {
+    console.error("Studio research unavailable", { code: "usage_reservation", action });
+    throw new ResearchServiceError(
+      "We couldn’t start this research within its usage allowance. No further sources were requested. You can enter your details or try again later.",
+    );
+  }
   const response = await fetch(`https://connector-gateway.lovable.dev/firecrawl/v2/${action}`, {
     method: "POST",
     redirect: "error",
@@ -23,6 +36,11 @@ async function firecrawl(action: "search" | "scrape", body: Record<string, unkno
   });
   if (!response.ok) {
     await response.body?.cancel();
+    console.error("Studio research provider failure", { action, status: response.status });
+    if ([401, 402, 403, 429].includes(response.status) || response.status >= 500)
+      throw new ResearchServiceError(
+        "The research service is temporarily unavailable. Your brand details are safe. Please try later or enter them yourself.",
+      );
     throw new Error(
       "That source could not be reached. Try a different link or add a short description.",
     );

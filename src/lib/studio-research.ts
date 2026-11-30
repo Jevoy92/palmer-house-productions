@@ -1,4 +1,6 @@
 export type ResearchSource = { url: string; title: string; text: string };
+/** A safe service-level message, never raw provider output or credentials. */
+export class ResearchServiceError extends Error {}
 export function publicResearchURL(raw: string): string | null {
   try {
     const url = new URL(raw.includes("://") ? raw : `https://${raw}`);
@@ -68,7 +70,10 @@ export async function collectBusinessResearch(
       timeout: 15000,
       proxy: "basic",
     });
-    const data = response as { markdown?: string; metadata?: { sourceURL?: string; title?: string } } | null;
+    const data = response as {
+      markdown?: string;
+      metadata?: { sourceURL?: string; title?: string };
+    } | null;
     const finalURL = publicResearchURL(data?.metadata?.sourceURL || url);
     if (!finalURL || typeof data?.markdown !== "string" || data.markdown.trim().length < 40)
       return null;
@@ -87,8 +92,11 @@ export async function collectBusinessResearch(
       sources: ["web"],
       timeout: 10000,
     });
-    candidates = researchRows(Array.isArray(found) ? found : (found as { web?: unknown } | null)?.web);
-  } catch {
+    candidates = researchRows(
+      Array.isArray(found) ? found : (found as { web?: unknown } | null)?.web,
+    );
+  } catch (error) {
+    if (error instanceof ResearchServiceError) throw error;
     notices.push("Web search was unavailable for this lookup.");
   }
   const targets = input.url
@@ -109,7 +117,8 @@ export async function collectBusinessResearch(
     try {
       const source = await scrape(target.url, target.title);
       if (source) sources.push(source);
-    } catch {
+    } catch (error) {
+      if (error instanceof ResearchServiceError) throw error;
       notices.push(`Could not read ${new URL(target.url).hostname}.`);
     }
   }

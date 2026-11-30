@@ -30,9 +30,13 @@ export async function transcribeStudioVoice(bytes: Uint8Array) {
       "X-Lovable-AIG-SDK": "fetch",
     },
     body: form,
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(120000),
   });
+  if (response.status >= 300 && response.status < 400)
+    throw new Error(
+      "The transcription service returned an unexpected redirect. Your recording is kept here; please retry later.",
+    );
   if (!response.ok) {
     if (response.status === 402)
       throw new Error(

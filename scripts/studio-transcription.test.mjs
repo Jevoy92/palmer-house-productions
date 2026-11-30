@@ -139,10 +139,20 @@ test("transcription has a fixed endpoint, no redirects, one request, bounded tim
   assert.equal(result.credits, 4);
   assert.equal(api.calls.length, 1);
   assert.equal(api.calls[0].url, "https://ai.gateway.lovable.dev/v1/audio/transcriptions");
-  assert.equal(api.calls[0].init.redirect, "error");
+  assert.equal(api.calls[0].init.redirect, "manual");
   assert.ok(api.calls[0].init.signal instanceof AbortSignal);
   assert.equal(api.calls[0].init.body.get("model"), "google/gemini-3.5-transcribe");
   assert.deepEqual(api.reserved[0], ["google/gemini-3.5-transcribe", 61]);
+});
+test("edge-compatible transcription rejects redirects without forwarding credentials or audio", async () => {
+  for (const status of [301, 302, 303, 307, 308]) {
+    const api = provider({
+      response: new Response(null, { status, headers: { Location: "https://untrusted.invalid" } }),
+    });
+    await assert.rejects(api.transcribeStudioVoice(wav()), /unexpected redirect/);
+    assert.equal(api.calls.length, 1);
+    assert.equal(api.calls[0].init.redirect, "manual");
+  }
 });
 test("missing configuration and disabled transcription fail before a provider request", async () => {
   for (const e of [{}, { ...env, STUDIO_TRANSCRIPTION_ENABLED: "false" }]) {

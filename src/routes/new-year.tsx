@@ -48,6 +48,13 @@ function NewYearPage() {
               <br />
               <em>rhythm.</em>
             </h1>
+            {phase !== "ended" && (
+              <p className="ny-price-line">
+                Monthly video content for your business from{" "}
+                <strong>{money(productionTermPrice(standard, 12))}/month</strong>{" "}
+                <s>{money(standard)}</s>
+              </p>
+            )}
             <p className="ny-lede">
               Less “we should post something.” More work ready to share. Build your video library
               with a production plan that keeps going.
@@ -102,7 +109,7 @@ function NewYearPage() {
             <h2>
               {phase === "ended"
                 ? "Let’s plan your next production."
-                : "January starts with a plan."}
+                : `Monthly content for your business from ${money(productionTermPrice(standard, 12))}/month.`}
             </h2>
             <p>
               {phase === "ended"

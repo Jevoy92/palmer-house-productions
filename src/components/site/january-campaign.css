@@ -541,3 +541,18 @@ html[data-site-theme="dark"] .ny-page {
   .ny-live-dot,
   .ny-countdown strong { animation: none; }
 }
+.ny-price-line {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+}
+.ny-price-line strong {
+  color: var(--ny-accent);
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+.ny-price-line s {
+  margin-left: 0.4rem;
+  color: var(--site-muted);
+  font-weight: 500;
+}

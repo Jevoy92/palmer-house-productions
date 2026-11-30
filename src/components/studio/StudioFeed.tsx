@@ -415,8 +415,9 @@ export function StudioFeed() {
           </button>
         </header>
         <p className="studio-credit-note text-xs text-muted-foreground">
-          Refresh ideas · {studioCreditOperations.feed.credits} credits. Automatic suggestions have
-          a separate limit.
+          New discussions use {studioCreditOperations.feed.credits} credits. A fresh shared web
+          check adds 5 credits when needed. Recent sources are reused. Add credits in Usage &
+          billing whenever you need more.
         </p>
         <StudioFilterPills
           label="Filter feed"

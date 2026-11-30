@@ -279,6 +279,7 @@ test("every built-in Pal receives the same durable facts and cross-Pal conversat
     "@tanstack/react-start/server": { getRequestUrl: () => new URL("https://example.invalid") },
     "./ai.server": {
       parseStructured: async (_schema, _name, _instructions, input) => {
+        if (_name === "pal_research_decision") return {needed:false,query:""};
         prompts.push(input);
         return {
           reply: "Useful response",

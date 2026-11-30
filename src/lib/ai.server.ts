@@ -32,7 +32,12 @@ export async function parseStructured<T extends z.ZodTypeAny>(
   schemaName: string,
   instructions: string,
   input: StudioInput,
-  options?: { model?: string; timeoutMs?: number },
+  options?: {
+    model?: string;
+    timeoutMs?: number;
+    maxInputTokens?: number;
+    maxOutputTokens?: number;
+  },
 ): Promise<z.infer<T>> {
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) throw new Error("AI is not configured for this project.");
@@ -44,7 +49,18 @@ export async function parseStructured<T extends z.ZodTypeAny>(
     maxRetries: 0,
   });
 
-  const limits = studioCallLimits();
+  const reservation = studioCallLimits();
+  const limits = {
+    ...reservation,
+    maxInputTokens: Math.min(
+      reservation.maxInputTokens,
+      options?.maxInputTokens ?? reservation.maxInputTokens,
+    ),
+    maxOutputTokens: Math.min(
+      reservation.maxOutputTokens,
+      options?.maxOutputTokens ?? reservation.maxOutputTokens,
+    ),
+  };
   const responseFormat = zodResponseFormat(schema, schemaName);
   const overhead =
     Buffer.byteLength(instructions) + Buffer.byteLength(JSON.stringify(responseFormat)) + 600;

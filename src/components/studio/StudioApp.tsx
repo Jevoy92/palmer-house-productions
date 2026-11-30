@@ -1065,6 +1065,7 @@ function Onboarding() {
                 {blocked ? (
                   <p className="mt-6 text-sm font-semibold text-muted-foreground">{hint}</p>
                 ) : null}
+                {step === 3 && <p className="mt-5 text-sm text-muted-foreground">Your Pals start preparing ideas once your Brand Identity is ready. Each idea uses 3 credits, a thumbnail 30, and a new shared web research pass 5. Research is on by default, recent sources are reused, and you can replenish credits in Usage & billing.</p>}
                 <div className="mt-3 flex gap-3">
                   {step > 0 ? (
                     <button
@@ -4760,10 +4761,62 @@ function channelColor(channel: string) {
 }
 
 function SettingsView() {
-  const { profile, user, saveProfile, workspace, subscription, campaigns, assets, signOut } =
-    useStudio();
+  const {
+    profile,
+    user,
+    saveProfile,
+    workspace,
+    subscription,
+    campaigns,
+    assets,
+    signOut,
+    settings,
+    saveSettings,
+    session,
+  } = useStudio();
 
   const { guide, setGuide } = useGuide();
+  const [researchBusy, setResearchBusy] = useState(false);
+  const researchRequest = useRef<string | null>(null);
+  async function refreshResearch() {
+    if (!workspace || !session || researchBusy) return;
+    setResearchBusy(true);
+    researchRequest.current ||= crypto.randomUUID();
+    try {
+      const response = await fetch("/api/studio/mobile", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          version: 1,
+          workspaceId: workspace.id,
+          action: "refreshResearch",
+          requestId: researchRequest.current,
+        }),
+        signal: AbortSignal.timeout(180000),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        if (response.status === 422) researchRequest.current = null;
+        throw new Error(result.error || "Research could not finish. Retry this check.");
+      }
+      researchRequest.current = null;
+      toast.success(
+        result.status === "used"
+          ? "Fresh sources are ready for your next ideas and campaigns."
+          : result.notice || "Research is paused. Enable it here to check fresh sources.",
+      );
+      window.dispatchEvent(new Event("studio:credits-changed"));
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Research could not finish. Retry this check.",
+      );
+    } finally {
+      setResearchBusy(false);
+    }
+  }
   const [tab, setTab] = useState<"workspace" | "memory" | "team" | "usage" | "account">(() =>
     typeof window !== "undefined" && window.location.hash === "#memory" ? "memory" : "workspace",
   );
@@ -4819,6 +4872,56 @@ function SettingsView() {
             {tab === "workspace" ? (
               <div>
                 <StudioAppearanceSettings />
+                <section
+                  className="my-6 rounded-2xl border border-border p-5"
+                  aria-labelledby="pal-research-title"
+                >
+                  <h2 id="pal-research-title" className="font-bold">
+                    Pals out exploring
+                  </h2>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Let your crew check public sources for timely feed posts, ideas and suggestions.
+                    Research is on by default. A new pass uses 5 extra credits when sources are
+                    retrieved. All eight Pals reuse recent sources, and you can request a fresh
+                    check any time.
+                  </p>
+                  <label className="mt-4 flex items-center gap-3 text-sm font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={settings?.proactive_web_research ?? true}
+                      onChange={async (e) => {
+                        try {
+                          await saveSettings({ proactive_web_research: e.target.checked });
+                          toast.success(
+                            e.target.checked
+                              ? "Web research enabled. Your next new ideas can use it."
+                              : "Web research paused.",
+                          );
+                        } catch {
+                          toast.error(
+                            "Research settings could not save. Ask your workspace owner or retry.",
+                          );
+                        }
+                      }}
+                    />
+                    Use web research for ideas and campaigns · 5 credits per new pass
+                  </label>
+                  <button
+                    className="studio-button-secondary mt-4"
+                    disabled={researchBusy || !settings?.proactive_web_research}
+                    onClick={() => void refreshResearch()}
+                  >
+                    {researchBusy
+                      ? "Checking fresh public sources…"
+                      : "Refresh research · 5 credits"}
+                  </button>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Starts when your Studio prepares new suggestions. No browsing while you are
+                    away. Public topic searches go to our research provider; private files and
+                    conversations are excluded. Turn this off any time; an already-started check may
+                    finish. Chat research is controlled separately beside each message.
+                  </p>
+                </section>
                 <SettingHeading
                   title="Workspace"
                   body="The private home for your brand, campaigns, calendar, and team."

@@ -1,3 +1,4 @@
+import { recoverReplyRequest, palProgressText } from "@/lib/studio-reply-recovery";
 import { prepareAssetUpdate } from "@/lib/studio-asset-update";
 import { studioAuthReturnUrl } from "@/lib/public-journey";
 import type { Session, User } from "@supabase/supabase-js";
@@ -228,7 +229,12 @@ export type StudioContextValue = {
     file: File,
     options?: { conversationId?: string; kind?: "voice" | "file"; requestId?: string },
   ) => Promise<ConversationIntake>;
-  askPal: (question: string, pal: PalName, conversationId?: string) => Promise<AssistantResponse>;
+  askPal: (
+    question: string,
+    pal: PalName,
+    conversationId?: string,
+    options?: { webResearch?: boolean; onProgress?: (text: string) => void },
+  ) => Promise<AssistantResponse>;
   startConversation: (pal: PalName, title?: string) => Promise<string>;
   openConversation: (id: string) => Promise<void>;
   clearConversation: () => void;
@@ -1074,7 +1080,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     await patchConversation(id, { pal });
   }
 
-  async function askPal(question: string, pal: PalName, conversationId?: string) {
+  async function askPal(
+    question: string,
+    pal: PalName,
+    conversationId?: string,
+    options?: { webResearch?: boolean; onProgress?: (text: string) => void },
+  ) {
     if (!workspace || !brand) throw new Error("Finish Brand DNA before asking for guidance.");
     if (!session) throw new Error("Sign in first.");
     if (sending.current)
@@ -1088,8 +1099,22 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         conversationId ||
         activeConversationRef.current?.id ||
         (await startConversation(pal, titleFromMessage(question)));
+      const recoveryKey = `studio.reply:${session.user.id}:${workspace.id}:${threadId}`;
+      const request = {
+        version: 1 as const,
+        workspaceId: workspace.id,
+        action: "reply",
+        conversationId: threadId,
+        question,
+        pal,
+        webResearch: options?.webResearch ?? true,
+        ...(settings?.active_pal_profile_id
+          ? { palProfileId: settings.active_pal_profile_id }
+          : {}),
+      };
+      const recovery = await recoverReplyRequest(sessionStorage, recoveryKey, request);
       const userMessage: AssistantMessage = {
-        id: crypto.randomUUID(),
+        id: recovery.requestId,
         workspace_id: workspace.id,
         conversation_id: threadId,
         user_id: session.user.id,
@@ -1100,28 +1125,68 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         created_at: new Date().toISOString(),
       };
       optimisticId = userMessage.id;
-      const history = [
-        ...messagesRef.current.filter((item) => item.conversation_id === threadId),
-        userMessage,
-      ]
-        .slice(-11)
-        .map((message) => ({ role: message.role as "user" | "assistant", body: message.body }));
       setAssistantMessages((current) => [...current, userMessage]);
       if (activeConversationRef.current?.id === threadId) {
         setConversationMessages((current) => [...current, userMessage]);
       }
-      const generated = await askStudioPal({
-        data: {
-          workspaceId: workspace.id,
-          accessToken: session.access_token,
-          question,
-          pal,
-          recentMessages: history,
-          ...(settings?.active_pal_profile_id
-            ? { palProfileId: settings.active_pal_profile_id }
-            : {}),
-        },
-      }).finally(notifyCreditBalance);
+      let polling = false;
+      const poll = async () => {
+        if (polling) return;
+        polling = true;
+        try {
+          const status = await fetch("/api/studio/mobile", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${session.access_token}`,
+            },
+            body: JSON.stringify({
+              version: 1,
+              workspaceId: workspace.id,
+              action: "replyStatus",
+              requestId: recovery.requestId,
+            }),
+            signal: AbortSignal.timeout(10000),
+          });
+          if (status.ok) {
+            const value = await status.json();
+            if (palProgressText[value.progress])
+              options?.onProgress?.(palProgressText[value.progress]);
+          }
+        } catch {
+          /* Progress is advisory; keep the original request and result intact. */
+        } finally {
+          polling = false;
+        }
+      };
+      const timer = window.setInterval(() => void poll(), 3000);
+      const generated = await (async () => {
+        const result = await fetch("/api/studio/mobile", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ ...request, requestId: recovery.requestId }),
+          signal: AbortSignal.timeout(180000),
+        });
+        const value = await result.json();
+        if (!result.ok) {
+          if (result.status === 422) {
+            try {
+              sessionStorage.removeItem(recoveryKey);
+            } catch {}
+          }
+          throw new Error(
+            value.error ||
+              "Your reply could not finish. Retry this same message to check its saved result.",
+          );
+        }
+        return value as Awaited<ReturnType<typeof askStudioPal>>;
+      })().finally(() => {
+        window.clearInterval(timer);
+        notifyCreditBalance();
+      });
       const response: AssistantResponse = generated.response;
       if (sessionUserRef.current !== session.user.id)
         throw new Error("Sign in again to continue this conversation.");
@@ -1133,7 +1198,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           userMessage,
           {
             // Multi-row inserts share one column list; without an explicit id this row sends null.
-            id: crypto.randomUUID(),
+            id: recovery.replyId,
             workspace_id: workspace.id,
             conversation_id: threadId,
             role: "assistant",
@@ -1144,8 +1209,25 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           },
         ])
         .select();
-      if (saved.error) throw saved.error;
-      const stored = saved.data || [];
+      let stored = saved.data || [];
+      if (saved.error) {
+        const recovered = await supabase
+          .from("assistant_messages")
+          .select()
+          .eq("workspace_id", workspace.id)
+          .eq("conversation_id", threadId)
+          .in("id", [recovery.requestId, recovery.replyId]);
+        if (recovered.error || recovered.data?.length !== 2)
+          throw new Error(
+            "Your Pal’s reply is ready but saving is not confirmed. Retry this same message; it will reopen the saved result without another AI charge.",
+          );
+        stored = recovered.data;
+      }
+      try {
+        sessionStorage.removeItem(recoveryKey);
+      } catch {
+        /* Saved exchange remains authoritative. */
+      }
       const mergeExchange = (current: AssistantMessage[]) => [
         ...current.filter((item) => item.id !== userMessage.id),
         ...stored.filter(

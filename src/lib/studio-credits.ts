@@ -1,8 +1,8 @@
 /** Client-safe credit catalog. Provider costs and credentials never come from the client. */
 export const studioCreditOperations = {
   chat: { label: "Pal reply", credits: 1 },
-  directions: { label: "Three content directions", credits: 3 },
-  analysis: { label: "Website or reference analysis", credits: 5 },
+  directions: { label: "Content idea or directions", credits: 3 },
+  analysis: { label: "Web research or reference analysis", credits: 5 },
   campaign: { label: "Complete campaign", credits: 100 },
   image: { label: "Generated image", credits: 30 },
   pdf: { label: "Written PDF document", credits: 10 },

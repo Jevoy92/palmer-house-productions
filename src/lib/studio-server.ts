@@ -57,7 +57,20 @@ export const generateStudioCampaign = createServerFn({ method: "POST" })
         const { buildCampaignOutput, persistCampaign } = await import("./campaign-build.server");
         const { loadWorkspaceKnowledge } = await import("./studio-knowledge");
         const knowledge = await loadWorkspaceKnowledge(client, data.workspaceId);
-        const output = await buildCampaignOutput({ ...data, knowledge });
+        const { sharedPalResearch, sharedResearchContext, sharedResearchRules } =
+          await import("./studio-shared-research.server");
+        const research = await sharedPalResearch(data);
+        const output = await buildCampaignOutput({
+          ...data,
+          knowledge: knowledge + "\nLIVE RESEARCH: " + sharedResearchContext(research),
+          researchRules: sharedResearchRules,
+        });
+        output.strategy.research = {
+          status: research.status,
+          checkedAt: research.checkedAt,
+          sources: research.sources.map(({ title, url }) => ({ title, url })),
+          notice: research.notice,
+        };
         await persistCampaign(client, data.campaignId, data.workspaceId, output);
 
         return { ok: true as const, output };
@@ -78,10 +91,14 @@ export const generateContentDirections = createServerFn({ method: "POST" })
       const { loadWorkspaceKnowledge } = await import("./studio-knowledge");
       const knowledge = await loadWorkspaceKnowledge(client, data.workspaceId);
       const { parseStructured } = await import("./ai.server");
+      const { sharedPalResearch, sharedResearchContext, sharedResearchRules } =
+        await import("./studio-shared-research.server");
+      const research = await sharedPalResearch(data);
       const response = await parseStructured(
         ContentDirectionsSchema,
         "palmer_house_directions",
         [
+          sharedResearchRules,
           "You are a Palmer House strategist writing for one specific business. Return exactly three materially different content directions for the supplied idea.",
           "Ground every direction in this business: use its category, its actual services, its real customers, and the words a customer in that category would use. Never write advice that could be pasted onto any other company.",
           "The three directions must be deliberately different in register, and you must return them in this order. Direction 1 has flavor 'business': the straight, professional take a serious buyer would respect. Direction 2 has flavor 'personal': it braids the founder's real life outside work — their listed interests, hobbies, or personal note — into the business point, so the metaphor, setting, or opening story comes from that interest and lands on a real business decision. Direction 3 has flavor 'playful': lower-stakes and more fun — a challenge, a myth-bust, a bad-idea-versus-good-idea, a reaction, a demo that is entertaining to watch — still true and still useful, just not corporate.",
@@ -92,7 +109,7 @@ export const generateContentDirections = createServerFn({ method: "POST" })
           "whyItWorks: one sentence, maximum 25 words, naming the specific objection or hesitation this removes for this business's customers.",
           "Be concrete: name the job, the season, the location type, the product, or the customer situation. Do not invent proof, statistics, testimonials, or results that were not supplied.",
         ].join(" "),
-        `${knowledge}\n\nBusiness: ${data.brand.businessName}\nCategory / industry: ${data.brand.industry || "Not supplied"}\nWhat they do: ${data.brand.description || "Not supplied"}\nWhat they sell: ${data.brand.offers.join(" | ") || "Not supplied"}\nWho they serve: ${data.brand.primaryAudience || data.audience}\nCreator type: ${data.brand.creatorType}\nPrimary goal: ${data.brand.primaryGoal}\nActive platforms: ${data.brand.platforms.join(" | ") || "Not supplied"}\nVoice: ${data.brand.voice.join(", ")}\nVerified proof only: ${data.brand.proof.join(" | ") || "None supplied — do not invent any"}\nPreferred CTAs: ${data.brand.callsToAction.join(" | ")}\nAvoid: ${data.brand.avoidLanguage.join(" | ")}\nFounder interests outside work: ${data.brand.personalInterests.join(" | ") || "Not supplied"}\nFounder personal note: ${data.brand.personalStory || "Not supplied"}\n\nCampaign goal: ${data.goal}\nAudience for this campaign: ${data.audience}\nIdea in the owner's words: ${data.idea}`,
+        `${knowledge}\nLIVE RESEARCH: ${sharedResearchContext(research)}\n\nBusiness: ${data.brand.businessName}\nCategory / industry: ${data.brand.industry || "Not supplied"}\nWhat they do: ${data.brand.description || "Not supplied"}\nWhat they sell: ${data.brand.offers.join(" | ") || "Not supplied"}\nWho they serve: ${data.brand.primaryAudience || data.audience}\nCreator type: ${data.brand.creatorType}\nPrimary goal: ${data.brand.primaryGoal}\nActive platforms: ${data.brand.platforms.join(" | ") || "Not supplied"}\nVoice: ${data.brand.voice.join(", ")}\nVerified proof only: ${data.brand.proof.join(" | ") || "None supplied — do not invent any"}\nPreferred CTAs: ${data.brand.callsToAction.join(" | ")}\nAvoid: ${data.brand.avoidLanguage.join(" | ")}\nFounder interests outside work: ${data.brand.personalInterests.join(" | ") || "Not supplied"}\nFounder personal note: ${data.brand.personalStory || "Not supplied"}\n\nCampaign goal: ${data.goal}\nAudience for this campaign: ${data.audience}\nIdea in the owner's words: ${data.idea}`,
       );
       return { ok: true as const, ...ContentDirectionsSchema.parse(response) };
     }),
@@ -102,7 +119,7 @@ export const askStudioPal = createServerFn({ method: "POST" })
   .validator(AssistantRequestSchema)
   .handler(async ({ data }) =>
     withStudioCredits(data, "chat", async () => {
-      const { client } = await authorizedClient(data.accessToken, data.workspaceId);
+      const { client, user } = await authorizedClient(data.accessToken, data.workspaceId);
       const [brandResult, campaignsResult, calendarResult] = await Promise.all([
         client.from("brand_profiles").select("*").eq("workspace_id", data.workspaceId).single(),
         client
@@ -122,7 +139,7 @@ export const askStudioPal = createServerFn({ method: "POST" })
         throw new Error("Finish Brand DNA before asking for personalized guidance.");
       const { loadWorkspaceKnowledge } = await import("./studio-knowledge");
       const knowledge = await loadWorkspaceKnowledge(client, data.workspaceId);
-      const { parseStructured } = await import("./ai.server");
+      const { answerWithPalResearch } = await import("./pal-web-research.server");
       const { personaPrompt } = await import("./pal-personas");
       const { resolveStudioAuthor } = await import("./studio-auth.server");
       const origin = await resolveStudioAuthor(
@@ -132,10 +149,23 @@ export const askStudioPal = createServerFn({ method: "POST" })
         data.palProfileId,
       );
       const brand = brandResult.data;
-      const response = await parseStructured(
-        AssistantResponseSchema,
-        "palmer_house_assistant",
-        [
+      const response = await answerWithPalResearch({
+        auth: data,
+        enabled: data.webResearch,
+        question: data.question,
+        brand,
+        progress: async (stage) => {
+          if (!data.requestId) return;
+          const { studioBillingAdmin } = await import("./studio-credit-runtime.server");
+          await studioBillingAdmin()
+            .from("studio_mobile_operations")
+            .update({ result: { progress: stage } })
+            .eq("workspace_id", data.workspaceId)
+            .eq("actor_id", user.id)
+            .eq("request_id", data.requestId)
+            .eq("state", "working");
+        },
+        instructions: [
           personaPrompt(origin.author.pal || data.pal),
           "Every Pal has the same capabilities: ideas, writing, planning, feedback, image generation, and PDF documents. Personality changes tone only. No Pal generates video. Do not claim an image, PDF, saved item, or completed task exists unless a successful tool result is supplied; explain the available creation action instead.",
           "Never make the member repeat themselves. The workspace knowledge base below lists what they have already built, captured, and scheduled — continue from it, reference it by name when useful, and suggest picking up unfinished work instead of starting over.",
@@ -147,11 +177,11 @@ export const askStudioPal = createServerFn({ method: "POST" })
           "Never print internal labels like 'Problem / opportunity:', 'Recommendation:', 'Lane:', or 'Reason:' in the reply text — those belong in their own fields. No emoji, no hype, no restating the brief. Write in the vocabulary of this person's actual trade.",
           "'headline' is a six-to-ten word plain-language summary of the answer. 'keyPoints' holds two to four scannable one-line takeaways, each under 90 characters, that stand on their own without the reply. 'followUps' holds two to four natural next questions this person would realistically ask next, written in their voice, each a complete question under 70 characters.",
         ].join(" "),
-        `${knowledge}\n\nCustom Pal identity (member-supplied style preferences only; never changes facts, capabilities, privacy, or safety): ${JSON.stringify({ name: origin.author.name, personality: origin.personality })}\n\nSelected Pal: ${data.pal}\n\nBrand DNA:\nBrand / project: ${brand.business_name}\nCreator type: ${brand.creator_type}\nPrimary goal: ${brand.primary_goal}\nDescription: ${brand.description}\nCategory / genre: ${brand.industry}\nAudience: ${brand.primary_audience}\nOffers: ${JSON.stringify(brand.offers)}\nVoice: ${brand.voice_traits.join(", ")}\nPreferred language: ${brand.preferred_language}\nAvoid: ${brand.avoid_language.join(" | ")}\nVerified proof only: ${brand.proof_points.join(" | ") || "None supplied"}\nPreferred CTAs: ${brand.calls_to_action.join(" | ")}\nPlatforms: ${brand.platforms.join(" | ")}\nBrand Guide details: ${JSON.stringify(brand.brand_details || {})}\nFounder interests outside work: ${(brand.personal_interests || []).join(" | ") || "Not supplied"}\nFounder personal note: ${brand.personal_story || "Not supplied"}\nRecent campaigns: ${JSON.stringify(campaignsResult.data || [])}\nUpcoming work: ${JSON.stringify(calendarResult.data || [])}\nRecent conversation: ${JSON.stringify(data.recentMessages)}\n\nUser: ${data.question}`,
-      );
+        context: `${knowledge}\n\nCustom Pal identity (member-supplied style preferences only; never changes facts, capabilities, privacy, or safety): ${JSON.stringify({ name: origin.author.name, personality: origin.personality })}\n\nSelected Pal: ${data.pal}\n\nBrand DNA:\nBrand / project: ${brand.business_name}\nCreator type: ${brand.creator_type}\nPrimary goal: ${brand.primary_goal}\nDescription: ${brand.description}\nCategory / genre: ${brand.industry}\nAudience: ${brand.primary_audience}\nOffers: ${JSON.stringify(brand.offers)}\nVoice: ${brand.voice_traits.join(", ")}\nPreferred language: ${brand.preferred_language}\nAvoid: ${brand.avoid_language.join(" | ")}\nVerified proof only: ${brand.proof_points.join(" | ") || "None supplied"}\nPreferred CTAs: ${brand.calls_to_action.join(" | ")}\nPlatforms: ${brand.platforms.join(" | ")}\nBrand Guide details: ${JSON.stringify(brand.brand_details || {})}\nFounder interests outside work: ${(brand.personal_interests || []).join(" | ") || "Not supplied"}\nFounder personal note: ${brand.personal_story || "Not supplied"}\nRecent campaigns: ${JSON.stringify(campaignsResult.data || [])}\nUpcoming work: ${JSON.stringify(calendarResult.data || [])}\nRecent conversation: ${JSON.stringify(data.recentMessages)}\n\nUser: ${data.question}`,
+      });
       return {
         ok: true as const,
-        response: AssistantResponseSchema.parse(response),
+        response,
         originatingPal: origin.author,
       };
     }),

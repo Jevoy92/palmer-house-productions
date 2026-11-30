@@ -90,3 +90,6 @@ async function firecrawl(action: "search" | "scrape", body: Record<string, unkno
   return value.data;
 }
 export const researchBusiness = (value: string) => collectBusinessResearch(value, firecrawl);
+
+export const researchPublicTopic = (query: string, onReading?: (title: string) => Promise<void>) =>
+  collectBusinessResearch(query, firecrawl, { query, onReading });

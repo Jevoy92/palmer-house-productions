@@ -24,6 +24,16 @@ export const InspirationBrief = z.object({
   shots: z.array(z.string().min(5).max(260)).length(3),
   followups: z.array(z.string().min(5).max(180)).length(2),
   visual: z.string().min(30).max(1400),
+  research: z
+    .object({
+      status: z.enum(["used", "disabled", "unavailable", "not_needed"]),
+      checkedAt: z.string().optional(),
+      sources: z
+        .array(z.object({ title: z.string().max(180), url: z.string().url().max(2048) }))
+        .max(3),
+      notice: z.string().optional(),
+    })
+    .optional(),
 });
 export type InspirationBody = z.infer<typeof InspirationBrief>;
 export type Inspiration = {

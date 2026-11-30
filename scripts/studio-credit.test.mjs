@@ -149,17 +149,19 @@ test("unpriced model and model over operation budget are rejected before provide
     /budget/,
   );
 });
-test("hidden automatic feed cannot debit member credits", async () => {
+test("proactive feed uses the paid wallet instead of a separate free-work cap", async () => {
   const { api, events } = runtime();
   await api.withStudioCredits(auth, "automatic_feed", async () =>
     api.beginStudioProviderCall("openai/gpt-6-luna", 100, 100)(),
   );
-  assert.equal(events[0].args.credit_count, 0);
+  assert.equal(events[0].args.credit_count, 5);
+  assert.equal(events[0].args.operation_name, "feed");
 });
 test("AI retries cannot exceed reserved operation call count", async () => {
   const { api } = runtime();
   await assert.rejects(
     api.withStudioCredits(auth, "chat", async () => {
+      api.beginStudioProviderCall("openai/gpt-6-luna", 100, 100);
       api.beginStudioProviderCall("openai/gpt-6-luna", 100, 100);
       api.beginStudioProviderCall("openai/gpt-6-luna", 100, 100);
     }),

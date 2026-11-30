@@ -6,6 +6,8 @@ export const MobileRequest = z.object({
   workspaceId: z.string().uuid(),
   action: z.enum([
     "reply",
+    "replyStatus",
+    "refreshResearch",
     "brief",
     "analyze",
     "memory",
@@ -16,6 +18,8 @@ export const MobileRequest = z.object({
     "saveBusinessPal",
   ]),
   requestId: z.string().uuid().optional(),
+  webResearch: z.boolean().optional(),
+  palProfileId: z.string().uuid().optional(),
   palDesign: z
     .object({
       name: z.string().trim().min(1).max(60),
@@ -48,7 +52,12 @@ export const StudioBrief = z.object({
   caption: z.string().max(2000),
 });
 export function validateMobileAction(input: z.infer<typeof MobileRequest>) {
-  if (["reply", "brief", "analyze", "businessPal"].includes(input.action) && !input.requestId)
+  if (
+    ["reply", "replyStatus", "refreshResearch", "brief", "analyze", "businessPal"].includes(
+      input.action,
+    ) &&
+    !input.requestId
+  )
     throw new Error("A request identifier is required.");
   if (["reply", "brief"].includes(input.action) && !input.conversationId)
     throw new Error("Open a conversation first.");

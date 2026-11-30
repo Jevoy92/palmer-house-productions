@@ -176,6 +176,8 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
   const [savedMemory, setSavedMemory] = useState<string[]>([]);
   const [building, setBuilding] = useState(false);
   const [sending, setSending] = useState(false);
+  const [webResearch, setWebResearch] = useState(true);
+  const [replyProgress, setReplyProgress] = useState("");
   const [intakeBusy, setIntakeBusy] = useState(false);
   const sendingRef = useRef(false);
   const [threadError, setThreadError] = useState<string | null>(null);
@@ -355,6 +357,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
       return;
     sendingRef.current = true;
     setSending(true);
+    setReplyProgress("Getting your question ready…");
     const sent = attachments;
     let thread = conversationId;
     setComposers((current) => ({ ...current, [draftKey]: { text: "", files: [] } }));
@@ -375,6 +378,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
         ),
         selected,
         thread,
+        { webResearch, onProgress: setReplyProgress },
       );
     } catch (error) {
       const restoreKey = thread || draftKey;
@@ -1009,6 +1013,20 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
               )}
             </button>
           </div>
+          {sending && (
+            <p role="status" aria-live="polite" className="studio-research-progress">
+              {replyProgress}
+            </p>
+          )}
+          <label className="studio-research-choice">
+            <input
+              type="checkbox"
+              checked={webResearch}
+              disabled={sending || busy}
+              onChange={(event) => setWebResearch(event.target.checked)}
+            />
+            Smart web research · +5 credits only when used
+          </label>
           <div className="studio-composer-notes">
             <StudioCreditCost operation="chat" compact />
             <p>Nothing publishes without you.</p>

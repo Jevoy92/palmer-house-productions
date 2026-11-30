@@ -58,6 +58,7 @@ export function researchRows(value: unknown): ResearchSource[] {
 export async function collectBusinessResearch(
   value: string,
   firecrawl: (action: "search" | "scrape", body: Record<string, unknown>) => Promise<unknown>,
+  options?: { query: string; onReading?: (title: string) => Promise<void> },
 ) {
   const input = researchInput(value);
   const notices: string[] = [];
@@ -87,7 +88,7 @@ export async function collectBusinessResearch(
   let candidates: ResearchSource[] = [];
   try {
     const found = await firecrawl("search", {
-      query: input.query,
+      query: options?.query || input.query,
       limit: 3,
       sources: ["web"],
       timeout: 10000,
@@ -115,6 +116,7 @@ export async function collectBusinessResearch(
     seen.add(target.url);
     if (seen.size > 3) break;
     try {
+      await options?.onReading?.(target.title);
       const source = await scrape(target.url, target.title);
       if (source) sources.push(source);
     } catch (error) {

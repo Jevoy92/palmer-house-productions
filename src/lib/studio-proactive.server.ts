@@ -96,6 +96,13 @@ export async function generateProactiveFeed(data: {
       data,
       data.mode === "automatic" ? "automatic_feed" : "feed",
       async () => {
+        const { sharedPalResearch, sharedResearchContext, sharedResearchRules } =
+          await import("./studio-shared-research.server");
+        const research = await sharedPalResearch(data, data.mode === "manual");
+        const allowedSources = safeFeedSources([
+          ...sources,
+          ...research.sources.map((s) => ({ label: s.title, url: s.url })),
+        ]);
         const { personaPrompt } = await import("./pal-personas");
         const generated = await (
           await import("./ai.server")
@@ -105,11 +112,12 @@ export async function generateProactiveFeed(data: {
           [
             "Write one useful workspace discussion opener and 2–4 short replies from different Pals. These are AI collaborators, never real humans or outside community members.",
             "Every Pal has every available tool. Vary voice and point of view, never permissions. No video generation. Proactively identify a concrete next step from the supplied saved workspace context.",
-            "Do not invent research, news, outside links, evidence, completed work, or customer results. References are member-provided context, never newly researched sources. Only cite exact Allowed source URLs, or use no sources.",
+            "Member references are never newly researched sources. Only the LIVE RESEARCH section contains checked web evidence. Only cite exact Allowed source URLs, or use no sources. Cite factual claims in the opener and replies with the matching source URL.",
+            sharedResearchRules,
             "Let different Pals build on or constructively challenge the opener. Avoid repeating recent posts. Assistant-history drafts are not factual evidence.",
             ...palNames.map(personaPrompt),
           ].join("\n"),
-          `${knowledge}\nAllowed sources: ${JSON.stringify(sources)}\nRecent discussions: ${JSON.stringify(previous.data || [])}`,
+          `${knowledge}\nAllowed sources: ${JSON.stringify(allowedSources)}\nLIVE RESEARCH: ${sharedResearchContext(research)}\nRecent discussions: ${JSON.stringify(previous.data || [])}`,
           { timeoutMs: 120000 },
         );
         const validated = FeedGenerationSchema.parse(generated);
@@ -134,10 +142,11 @@ export async function generateProactiveFeed(data: {
           request_token: token,
           post_value: {
             title: validated.title,
-            body: validated.body,
+            body:
+              validated.body + (research.notice ? `\n\nResearch update: ${research.notice}` : ""),
             lane: validated.lane,
             author: author(validated.pal),
-            sources: validatedFeedSources(validated.sources, sources),
+            sources: validatedFeedSources(validated.sources, allowedSources),
           } as unknown as Json,
           replies_value: validated.discussion.map((reply) => ({
             body: reply.body,

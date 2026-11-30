@@ -114,6 +114,29 @@ export async function handleMobileStudio(request: Request) {
   const auth = { accessToken, workspaceId: input.workspaceId };
   try {
     const { client, user } = await authorizedStudioClient(accessToken, input.workspaceId);
+    if (input.action === "replyStatus") {
+      const status = await studioBillingAdmin()
+        .from("studio_mobile_operations")
+        .select("state,result")
+        .eq("workspace_id", input.workspaceId)
+        .eq("actor_id", user.id)
+        .eq("request_id", input.requestId!)
+        .maybeSingle();
+      if (status.error)
+        throw new Error("Progress is unavailable. Your reply may still be finishing.");
+      const result = status.data?.result as { progress?: string } | null;
+      return Response.json(
+        {
+          state: status.data?.state || "starting",
+          progress: ["considering", "searching", "reading", "answering"].includes(
+            result?.progress || "",
+          )
+            ? result?.progress
+            : null,
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     if (input.action === "credits") {
       const { getStudioCreditSummary } = await import("./studio-credit-server");
       const subscription = await client
@@ -176,6 +199,11 @@ export async function handleMobileStudio(request: Request) {
       }));
     }
     const result = await once(auth, user.id, input, async () => {
+      if (input.action === "refreshResearch") {
+        const { sharedPalResearch } = await import("./studio-shared-research.server");
+        const result = await sharedPalResearch(auth, true);
+        return { ...result, sources: result.sources.map(({ title, url }) => ({ title, url })) };
+      }
       if (input.action === "businessPal") {
         const { createBusinessPal } = await import("./studio-business-pal.server");
         return createBusinessPal(auth, client, input.palDesign!);
@@ -184,7 +212,15 @@ export async function handleMobileStudio(request: Request) {
         return analyzeStudioWebsite({ data: { ...auth, website: input.website! } });
       if (input.action === "reply")
         return askStudioPal({
-          data: { ...auth, question: input.question!, pal: input.pal, recentMessages: history },
+          data: {
+            ...auth,
+            question: input.question!,
+            pal: input.pal,
+            recentMessages: history,
+            webResearch: input.webResearch ?? true,
+            requestId: input.requestId,
+            palProfileId: input.palProfileId,
+          },
         });
       return withStudioCredits(auth, "chat", async () => ({
         brief: await parseStructured(

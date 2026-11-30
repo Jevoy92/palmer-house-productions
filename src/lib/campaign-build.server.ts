@@ -31,6 +31,7 @@ export type CampaignBuildBrief = {
   };
   /** Digest of everything the workspace has already told us or made. */
   knowledge?: string;
+  researchRules?: string;
 };
 
 export function campaignBriefText(data: CampaignBuildBrief) {
@@ -73,9 +74,11 @@ export async function buildCampaignOutput(brief: CampaignBuildBrief): Promise<Ca
   const briefText = campaignBriefText(brief);
   const [response, longForm] = await Promise.all([
     parseStructured(
-      CampaignOutputSchema.omit({ anchor: true, article: true }),
+      CampaignOutputSchema.omit({ anchor: true, article: true }).extend({
+        strategy: CampaignOutputSchema.shape.strategy.omit({ research: true }),
+      }),
       "palmer_house_campaign",
-      campaignCoreInstructions,
+      campaignCoreInstructions + " " + (brief.researchRules || ""),
       briefText,
       // Gemini rejects this structured schema (400 invalid argument); the chat model accepts it.
       { model: "openai/gpt-6-luna" },
@@ -83,7 +86,7 @@ export async function buildCampaignOutput(brief: CampaignBuildBrief): Promise<Ca
     parseStructured(
       LongFormOutputSchema,
       "palmer_house_longform",
-      campaignLongFormInstructions,
+      campaignLongFormInstructions + " " + (brief.researchRules || ""),
       briefText,
       { model: STUDIO_BUILD_MODEL },
     ),

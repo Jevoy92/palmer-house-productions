@@ -89,7 +89,7 @@ export function beginStudioProviderCall(
     );
   if (
     run.calls.filter((call) => !call.model.startsWith("firecrawl/")).length >=
-    (run.operation === "campaign" ? 2 : 1)
+    (["campaign", "chat"].includes(run.operation) ? 2 : 1)
   )
     throw new Error("The generation reached its reserved call limit. Please retry.");
   const imageRate = run.operation === "avatar" ? rates.image1k : rates.image2k;
@@ -158,10 +158,15 @@ export async function withStudioCredits<T>(
   ) as keyof typeof studioCreditAllowance;
   const allowance = studioCreditAllowance[plan];
   if (allowance === undefined) throw new Error("Your membership plan is unavailable.");
-  const automatic =
-    operation === "automatic_feed" ||
-    operation === "automatic_idea" ||
-    operation === "automatic_visual";
+  // Proactive work uses the same member wallet as requested work. No separate free-work cap.
+  const billedOperation =
+    operation === "automatic_feed"
+      ? "feed"
+      : operation === "automatic_idea"
+        ? "directions"
+        : operation === "automatic_visual"
+          ? "image"
+          : operation;
   const voice =
     operation === "transcription"
       ? (await import("./studio-transcription")).studioVoiceQuote(metering?.audioSeconds || 0)
@@ -170,8 +175,8 @@ export async function withStudioCredits<T>(
   const reserved = await admin.rpc("reserve_studio_credits", {
     target_workspace_id: auth.workspaceId,
     actor_id: user.id,
-    operation_name: operation,
-    credit_count: automatic ? 0 : (voice?.credits ?? studioCreditOperations[operation].credits),
+    operation_name: billedOperation,
+    credit_count: voice?.credits ?? studioCreditOperations[billedOperation].credits,
     cost_ceiling: ceiling,
     global_monthly_budget: studioGlobalBudget(),
     workspace_monthly_budget: allowance * 0.005 + (plan === "trial" ? 2 : 4),
@@ -205,10 +210,11 @@ export async function withStudioCredits<T>(
     });
     if (released.error) {
       console.error("Studio credit release pending reconciliation", { usageId: run.id });
-      if (operation === "transcription")
-        throw new StudioCreditReconciliationError(
-          "Your recording did not finish and its credit release is still being confirmed. Keep this recording and contact Palmer House before retrying.",
-        );
+      throw new StudioCreditReconciliationError(
+        operation === "transcription"
+          ? "Your recording did not finish and its credit release is still being confirmed. Keep this recording and contact Palmer House before retrying."
+          : "This request did not finish and its credit release is still being confirmed. Keep this request and contact Palmer House before starting another one.",
+      );
     }
     throw error;
   }

@@ -3026,6 +3026,7 @@ export type Database = {
       }
       workspace_settings: {
         Row: {
+          proactive_web_research: boolean
           active_pal_profile_id: string | null
           ai_memory: Json
           default_depth: string
@@ -3040,6 +3041,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          proactive_web_research?: boolean
           active_pal_profile_id?: string | null
           ai_memory?: Json
           default_depth?: string
@@ -3054,6 +3056,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          proactive_web_research?: boolean
           active_pal_profile_id?: string | null
           ai_memory?: Json
           default_depth?: string

@@ -236,6 +236,8 @@ export const AssistantRequestSchema = z.object({
   workspaceId: z.string().uuid(),
   accessToken: z.string().min(20),
   question: z.string().min(3).max(3000),
+  webResearch: z.boolean().default(true),
+  requestId: z.string().uuid().optional(),
   pal: z.enum(palNames),
   palProfileId: z.string().uuid().optional(),
   recentMessages: z
@@ -451,6 +453,14 @@ export const CampaignOutputSchema = z.object({
   title: z.string(),
   primaryLane: z.enum(["spotlight", "reel", "evergreen", "system"]),
   strategy: z.object({
+    research: z
+      .object({
+        status: z.string(),
+        checkedAt: z.string().optional(),
+        sources: z.array(z.object({ title: z.string(), url: z.string() })),
+        notice: z.string().optional(),
+      })
+      .optional(),
     bigIdea: z.string(),
     audienceInsight: z.string(),
     promise: z.string(),

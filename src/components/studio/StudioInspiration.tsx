@@ -269,14 +269,14 @@ function Progress() {
           <button onClick={() => void prepare()}>
             Prepare my ideas <ArrowRight size={16} />
           </button>
+          <Link to="/studio/billing" className="text-sm underline">Credits & top-ups</Link>
           <Link to="/studio/brand" className="text-sm underline">
             Review Brand Identity
           </Link>
         </div>
       )}
       <small>
-        Included suggestions are bounded by your membership’s automatic preparation allowance. Saved
-        work is always kept.
+        Each new idea uses 3 credits; its thumbnail uses 30. Fresh shared research adds 5 credits when needed. Recent research is reused across your Pals. Saved work is always kept.
       </small>
     </div>
   );
@@ -502,6 +502,27 @@ function PostEditor({ idea }: { idea: Inspiration }) {
             <aside className="vi-pal-note">
               <strong>Why {palDirectory[idea.pal].name} chose this</strong>
               <p>{body.why}</p>
+              {body.research?.status === "used" && (
+                <div className="mt-3 space-y-2 text-sm">
+                  <strong>Research behind this direction</strong>
+                  {body.research.sources.map((s) => (
+                    <a
+                      key={s.url}
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block underline"
+                    >
+                      {s.title}
+                    </a>
+                  ))}
+                  <small>
+                    Checked {body.research.checkedAt?.slice(0, 10)} · shared across your Pals.
+                    Creative suggestions are not verified business claims.
+                  </small>
+                </div>
+              )}
+              {body.research?.notice && <p className="mt-3 text-sm">{body.research.notice}</p>}
             </aside>
             <label>
               Caption draft

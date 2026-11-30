@@ -1791,3 +1791,20 @@ html[data-studio-theme="dark"] .studio-composer-send:not(:disabled) {
 .studio-composer-notes > .studio-credit-cost.is-compact {
   margin: 0;
 }
+
+.studio-research-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+  padding: 0.5rem 0;
+}
+.studio-research-choice input {
+  accent-color: var(--studio-accent);
+}
+.studio-research-progress {
+  font-size: 0.875rem;
+  color: var(--studio-accent);
+  padding: 0.4rem 0;
+}

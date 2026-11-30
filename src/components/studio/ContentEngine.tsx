@@ -1072,6 +1072,35 @@ export function ContentEngine() {
               defaultStyle={brand?.visual_style}
             />
 
+            {output.strategy.research && (
+              <aside className="mt-6 rounded-xl bg-muted p-5">
+                <h3 className="font-bold">Research behind your campaign</h3>
+                {output.strategy.research.status === "used" ? (
+                  <>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Public sources checked {output.strategy.research.checkedAt?.slice(0, 10)}.
+                      Campaign concepts are creative recommendations.
+                    </p>
+                    {output.strategy.research.sources.map((source) => (
+                      <a
+                        key={source.url}
+                        href={source.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 block text-sm underline"
+                      >
+                        {source.title}
+                      </a>
+                    ))}
+                  </>
+                ) : (
+                  <p className="mt-2 text-sm">
+                    {output.strategy.research.notice ||
+                      "This campaign uses your Brand Identity. No live sources were checked."}
+                  </p>
+                )}
+              </aside>
+            )}
             <section className="mt-8 grid gap-5 border-t border-border pt-8 lg:grid-cols-[1fr_.85fr]">
               <div>
                 <p className="font-mono text-[8px] uppercase tracking-[.15em] text-evergreen">

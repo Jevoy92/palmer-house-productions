@@ -56,9 +56,10 @@ try {
   await db.exec(
     `create role authenticated;create role anon;create role service_role;create schema auth;create table auth.users(id uuid primary key);create table workspaces(id uuid primary key,created_by uuid);create table workspace_members(workspace_id uuid,user_id uuid);create table workspace_subscriptions(workspace_id uuid primary key,plan text default 'trial',status text default 'trialing',campaign_allowance integer default 1,trial_ends_at timestamptz default now()+interval '7 days',current_period_start timestamptz default now(),current_period_end timestamptz default now()+interval '1 month',stripe_customer_id text,stripe_subscription_id text,cancel_at_period_end boolean default false,billing_interval text default 'month');insert into auth.users values('${user}');insert into workspaces values('${a}','${user}'),('${b}','${user}');insert into workspace_members values('${a}','${user}');insert into workspace_subscriptions(workspace_id) values('${a}'),('${b}');`,
   );
+  await db.exec("create table conversations(id uuid primary key,workspace_id uuid);create table conversation_attachments(id uuid primary key default gen_random_uuid(),workspace_id uuid,conversation_id uuid,created_by uuid,kind text,label text,mime_type text,byte_size int,storage_path text,extracted_text text,summary text,metadata jsonb);");
   await db.exec(
     await readFile(
-      new URL("../supabase/migrations/20260928020000_studio_credit_ledger.sql", import.meta.url),
+      new URL("../supabase/migrations/20260928185733_e677c70e-144d-466d-8899-f307d3098539.sql", import.meta.url),
       "utf8",
     ),
   );

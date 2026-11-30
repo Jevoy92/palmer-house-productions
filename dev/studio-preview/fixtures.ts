@@ -272,6 +272,35 @@ const asset = (
 });
 export const assets: Tables<"campaign_assets">[] = [
   asset(
+    "11111111-1111-4111-8111-111111111111",
+    "short_script",
+    "The story behind your morning loaf",
+    "Open on the quiet bakery before sunrise. Meet the baker and show the care behind each loaf.",
+    {
+      syntheticPreview: true,
+      studio_journey: {
+        version: 1,
+        conversationID: "22222222-2222-4222-8222-222222222222",
+        pal: "kiana",
+        sourceText: "A synthetic filming example",
+        goal: "Introduce the people behind the bakery",
+        audience: "Our neighborhood",
+        message: "Made with care, every morning",
+        cta: "Visit us this weekend",
+        shots: ["The oven before sunrise", "Hands shaping a loaf", "A warm welcome at the counter"],
+        checkedShots: [0],
+        caption:
+          "Before the doors open, someone is here making something with care. Meet the people behind your morning loaf.",
+        stage: "making",
+        media: [],
+        notes: [],
+        events: [],
+      },
+    },
+    0,
+  ),
+
+  asset(
     "sample-facebook",
     "platform_post",
     "Made before sunrise",

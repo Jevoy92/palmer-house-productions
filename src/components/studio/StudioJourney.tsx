@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import {
@@ -7,6 +7,10 @@ import {
   CalendarDays,
   CheckCircle2,
   Film,
+  Upload,
+  Download,
+  Copy,
+  Share2,
   MessageCircle,
   Target,
   Users,
@@ -20,6 +24,11 @@ import {
   approveJourneyVersion,
   type StudioJourney,
 } from "@/lib/studio-journey";
+import {
+  validateStudioVideo,
+  approvedStudioVideo,
+  isDuplicateVideoUpload,
+} from "@/lib/studio-video";
 import { StudioBrief } from "@/lib/studio-mobile";
 import { palDirectory } from "@/lib/pal-directory";
 import { useStudio } from "./StudioProvider";
@@ -48,7 +57,7 @@ export function StudioJourneyButton({ asset }: { asset: Asset }) {
           <Dialog.Close className="studio-icon-button journey-close" aria-label="Close content">
             <X size={20} />
           </Dialog.Close>
-          {open && <JourneyEditor asset={current} />}
+          {open && <JourneyEditor key={current.workspace_id + ":" + current.id} asset={current} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -184,6 +193,22 @@ export function StudioJourneyFromChat({ conversationId }: { conversationId: stri
 }
 function JourneyEditor({ asset }: { asset: Asset }) {
   const studio = useStudio();
+  const [candidate, setCandidate] = useState<{ id: string; file: File; url: string } | null>(null);
+  const [playable, setPlayable] = useState(false);
+  const [post, setPost] = useState<{ id: string; file: File; url: string } | null>(null);
+  useEffect(
+    () => () => {
+      if (candidate) URL.revokeObjectURL(candidate.url);
+    },
+    [candidate],
+  );
+  useEffect(
+    () => () => {
+      if (post) URL.revokeObjectURL(post.url);
+    },
+    [post],
+  );
+
   const [base, setBase] = useState(asset);
   const [journey, setJourney] = useState(() => readJourney(asset.metadata)!);
   const [title, setTitle] = useState(asset.title),
@@ -258,15 +283,34 @@ function JourneyEditor({ asset }: { asset: Asset }) {
       </label>
     );
   }
-  async function upload(file: File) {
-    if (file.type !== "video/mp4" || file.size > 50 * 1024 * 1024)
-      throw new Error("Choose an MP4 under 50 MB.");
-    const id = crypto.randomUUID(),
-      path = `${base.workspace_id}/journey/${id}.mp4`;
+  async function upload() {
+    if (!candidate) return;
+    if (studio.workspace?.id !== base.workspace_id)
+      throw new Error("Your workspace changed. Reopen this item.");
+    const { id, file } = candidate;
+    validateStudioVideo(file);
+    const path = `${base.workspace_id}/journey/${id}.mp4`;
+    const recovered = await supabase
+      .from("campaign_assets")
+      .select("*")
+      .eq("id", base.id)
+      .eq("workspace_id", base.workspace_id)
+      .maybeSingle();
+    if (recovered.error) throw recovered.error;
+    const recoveredJourney = readJourney(recovered.data?.metadata);
+    if (recovered.data && recoveredJourney?.media.some((v) => v.id === id)) {
+      setBase(recovered.data);
+      setJourney(recoveredJourney);
+      setCandidate(null);
+      setVideo("");
+      setPost(null);
+      setSaved(true);
+      return;
+    }
     const result = await supabase.storage
       .from("campaign-assets")
       .upload(path, file, { contentType: "video/mp4", upsert: false });
-    if (result.error) throw result.error;
+    if (result.error && !isDuplicateVideoUpload(result.error)) throw result.error;
     const next = journeyEvent(
       {
         ...journey,
@@ -279,7 +323,46 @@ function JourneyEditor({ asset }: { asset: Asset }) {
       `Uploaded video version ${journey.media.length + 1}`,
     );
     await persist(next);
+    setCandidate(null);
     setVideo("");
+    setPost(null);
+  }
+  function chooseVideo(file: File) {
+    try {
+      validateStudioVideo(file);
+      setError("");
+      setPlayable(false);
+      setCandidate({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file) });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "This video could not be opened.");
+    }
+  }
+  async function preparePost() {
+    if (studio.workspace?.id !== base.workspace_id)
+      throw new Error("Your workspace changed. Reopen this item.");
+    const version = approvedStudioVideo(journey, base.workspace_id);
+    await persist();
+    const result = await supabase.storage.from("campaign-assets").download(version.path);
+    if (result.error) throw result.error;
+    validateStudioVideo({ type: "video/mp4", size: result.data.size });
+    const file = new File([result.data], version.name.replace(/\.[^.]+$/, "") + ".mp4", {
+      type: "video/mp4",
+    });
+    setPost({ id: version.id, file, url: URL.createObjectURL(file) });
+  }
+  async function sharePost() {
+    if (!post || post.id !== approvedStudioVideo(journey, base.workspace_id).id) return;
+    if (studio.workspace?.id !== base.workspace_id) {
+      setError("Your workspace changed. Reopen this item.");
+      return;
+    }
+    // Invoke directly from the click to preserve the browser's sharing gesture.
+    try {
+      await navigator.share({ files: [post.file], text: journey.caption || script });
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError"))
+        setError("Sharing is unavailable here. Download the video and copy your caption below.");
+    }
   }
   async function openVideo() {
     if (!latest?.path.startsWith(base.workspace_id + "/") || latest.path.includes(".."))
@@ -370,6 +453,7 @@ function JourneyEditor({ asset }: { asset: Asset }) {
         Your idea
         <input
           value={title}
+          disabled={busy}
           onChange={(e) => {
             setTitle(e.target.value);
             setSaved(false);
@@ -562,14 +646,58 @@ function JourneyEditor({ asset }: { asset: Asset }) {
             ref={uploadRef}
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) void run(() => upload(file));
+              if (file) chooseVideo(file);
               e.target.value = "";
             }}
           />
           <button className="secondary-action" onClick={() => uploadRef.current?.click()}>
-            Upload {latest ? "a new version" : "first cut"}
+            <Upload size={16} /> Choose {latest ? "a new video" : "your first video"}
           </button>
           <small>MP4 · up to 50 MB. A new version needs its own approval.</small>
+          {candidate && (
+            <div className="journey-video-preview">
+              <span className="journey-eyebrow">PREVIEW BEFORE UPLOADING</span>
+              <video
+                key={candidate.id}
+                src={candidate.url}
+                controls
+                preload="metadata"
+                onLoadedMetadata={(e) => {
+                  const video = e.currentTarget;
+                  setPlayable(
+                    Number.isFinite(video.duration) && video.duration > 0 && video.videoWidth > 0,
+                  );
+                }}
+                onError={() => {
+                  setPlayable(false);
+                  setError(
+                    "Your browser cannot play this clip. Try another MP4 or prepare it in the iPhone app.",
+                  );
+                }}
+              />
+              <strong>{candidate.file.name}</strong>
+              <p>
+                {(candidate.file.size / 1024 / 1024).toFixed(1)} MB · Your video stays on this
+                device until you upload it.
+              </p>
+              <div className="journey-actions">
+                <button
+                  className="primary-action"
+                  disabled={!playable}
+                  onClick={() => void run(upload)}
+                >
+                  <Upload size={16} /> Upload to Studio
+                </button>
+                <button className="secondary-action" onClick={() => setCandidate(null)}>
+                  Cancel
+                </button>
+              </div>
+              <small>
+                If the connection drops, keep this window open and retry. Your selected clip stays
+                here.
+              </small>
+            </div>
+          )}
         </section>
         <section>
           <h3>
@@ -601,9 +729,48 @@ function JourneyEditor({ asset }: { asset: Asset }) {
               })
             }
           >
-            Copy caption
+            <Copy size={16} /> Copy caption
           </button>
-          <p>Your calendar is a plan. Post in your social app when you’re ready.</p>
+          <div className="journey-post-kit">
+            <span className="journey-eyebrow">PREPARE YOUR POST</span>
+            <h4>{studio.workspace?.name || "Your Studio"}</h4>
+            <p>
+              {latest?.approvedAt
+                ? `Version ${journey.media.length} is approved. Bring your video and caption into ${channel || "your social app"}.`
+                : "Review and approve your latest video to prepare a post. You can plan its date now."}
+            </p>
+            {post && post.id === latest?.id ? (
+              <>
+                <div className="journey-actions">
+                  <a className="primary-action" href={post.url} download={post.file.name}>
+                    <Download size={16} /> Download approved video
+                  </a>
+                  {typeof navigator.canShare === "function" &&
+                    navigator.canShare({ files: [post.file] }) && (
+                      <button className="secondary-action" onClick={() => void sharePost()}>
+                        <Share2 size={16} /> Share video & caption
+                      </button>
+                    )}
+                </div>
+                <small>
+                  Some apps omit the caption. Copy it here and paste it there. Check the personal or
+                  business profile before posting.
+                </small>
+              </>
+            ) : (
+              <button
+                className="primary-action"
+                disabled={!latest?.approvedAt}
+                onClick={() => void run(preparePost)}
+              >
+                <Share2 size={16} /> Prepare approved video
+              </button>
+            )}
+            <p>
+              Choosing a channel does not connect an account. You finish posting in the social app;
+              sharing never marks this as published.
+            </p>
+          </div>
         </section>
         {journey.sourceText && (
           <details>

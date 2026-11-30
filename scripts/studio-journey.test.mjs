@@ -70,3 +70,45 @@ test("native ISO dates reopen on web and approval belongs to the latest cut", ()
   assert.equal(replaced.media.at(-1).approvedAt, undefined);
   assert.equal(readJourney({ studio_journey: { ...journey, version: 2 } }), null);
 });
+
+const { validateStudioVideo, approvedStudioVideo, isDuplicateVideoUpload, MAX_STUDIO_VIDEO_BYTES } =
+  await import("../src/lib/studio-video.ts");
+test("video upload rejects empty, oversized and unsupported files before transfer", () => {
+  assert.doesNotThrow(() =>
+    validateStudioVideo({ type: "video/mp4", size: MAX_STUDIO_VIDEO_BYTES }),
+  );
+  for (const file of [
+    { type: "video/mp4", size: 0 },
+    { type: "video/mp4", size: MAX_STUDIO_VIDEO_BYTES + 1 },
+    { type: "video/quicktime", size: 100 },
+    { type: "video/mp4", size: NaN },
+  ])
+    assert.throws(() => validateStudioVideo(file));
+});
+test("post preparation requires approval of the latest version in its own workspace", () => {
+  assert.throws(() => approvedStudioVideo(journey, id));
+  const approved = approveJourneyVersion(journey, id);
+  assert.equal(approvedStudioVideo(approved, id).id, id);
+  assert.throws(() => approvedStudioVideo(approved, second));
+  assert.throws(() =>
+    approvedStudioVideo(
+      { ...approved, media: [...approved.media, { ...journey.media[0], id: second }] },
+      id,
+    ),
+  );
+  assert.throws(() =>
+    approvedStudioVideo(
+      { ...approved, media: [{ ...approved.media[0], path: `${id}/journey/../other.mp4` }] },
+      id,
+    ),
+  );
+});
+test("only a duplicate upload response is recoverable without overwriting", () => {
+  assert.equal(isDuplicateVideoUpload({ statusCode: "409", message: "Duplicate" }), true);
+  assert.equal(
+    isDuplicateVideoUpload({ statusCode: 400, message: "The resource already exists" }),
+    true,
+  );
+  for (const statusCode of [401, 403, 413, 500])
+    assert.equal(isDuplicateVideoUpload({ statusCode, message: "Upload failed" }), false);
+});

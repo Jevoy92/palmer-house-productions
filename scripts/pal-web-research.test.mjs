@@ -55,7 +55,7 @@ test('reply recovery reuses IDs only for the same account/workspace payload and 
 });
 
 function sharedFixture(options={}) {
- let cached=null;const paid=[],queries=[];let settings=options.enabled??true;
+ let cached=null;const paid=[],queries=[],plannerInputs=[];let settings=options.enabled??true;
  const client={from(table){const q={select(){return q},eq(){return q},async maybeSingle(){return {data:table==='workspace_settings'?{proactive_web_research:settings}:{business_name:'Cedar',industry:'Renovation',description:'Renovation services'}}}};return q}};
  const admin={async rpc(name,args){if(name==='claim_studio_shared_research'){
    if(options.pending)return {data:{state:'working'}};
@@ -64,14 +64,14 @@ function sharedFixture(options={}) {
  const api=load('studio-shared-research.server.ts',{
   zod:{z},'./studio-auth.server':{authorizedStudioClient:async()=>({client,user:{id:'actor'}})},
   './studio-credit-runtime.server':{studioBillingAdmin:()=>admin,StudioCreditReconciliationError:Reconciliation,withStudioCredits:async(_a,op,fn)=>{paid.push('reserve');try{const v=await fn();paid.push('complete');return v}catch(e){if(!(e instanceof Reconciliation))paid.push('release');throw e}}},
-  './ai.server':{parseStructured:async()=>({needed:options.needed??true,query:'renovation educational guidance'})},
+  './ai.server':{parseStructured:async(_schema,_name,_instructions,input)=>{plannerInputs.push(input);return {needed:options.needed??true,query:'renovation educational guidance'}}},
   './studio-research.server':{researchPublicTopic:async query=>{queries.push(query);if(options.fail)throw Error('offline');return {sources:evidence}}},
   './pal-web-research':helpers,'./studio-research':{publicResearchURL:url=>url.startsWith('https://')?url:null},
  });
- return {paid,queries,run:refresh=>api.sharedPalResearch({accessToken:'synthetic',workspaceId:'workspace'},refresh),disable:()=>{settings=false}};
+ return {paid,queries,plannerInputs,run:refresh=>api.sharedPalResearch({accessToken:'synthetic',workspaceId:'workspace'},refresh),disable:()=>{settings=false}};
 }
 test('all eight Pals share paid research, while an explicit fresh check is available immediately',async()=>{
- const f=sharedFixture();for(let i=0;i<8;i++)assert.equal((await f.run()).status,'used');assert.equal(f.queries.length,1);assert.deepEqual(f.paid,['reserve','complete']);await f.run(true);assert.equal(f.queries.length,2);f.disable();assert.equal((await f.run()).status,'disabled');
+ const f=sharedFixture();for(let i=0;i<8;i++)assert.equal((await f.run()).status,'used');assert.equal(f.queries.length,1);assert.match(f.plannerInputs[0],/Renovation services/);assert.deepEqual(f.paid,['reserve','complete']);await f.run(true);assert.equal(f.queries.length,2);f.disable();assert.equal((await f.run()).status,'disabled');
 });
 test('failed research releases the charge and preserves an honest cached fallback; refresh can retry',async()=>{
  const f=sharedFixture({fail:true});assert.equal((await f.run()).status,'unavailable');await f.run();assert.deepEqual(f.paid,['reserve','release']);await f.run(true);assert.equal(f.queries.length,2);

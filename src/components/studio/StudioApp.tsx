@@ -1065,7 +1065,14 @@ function Onboarding() {
                 {blocked ? (
                   <p className="mt-6 text-sm font-semibold text-muted-foreground">{hint}</p>
                 ) : null}
-                {step === 3 && <p className="mt-5 text-sm text-muted-foreground">Your Pals start preparing ideas once your Brand Identity is ready. Each idea uses 3 credits, a thumbnail 30, and a new shared web research pass 5. Research is on by default, recent sources are reused, and you can replenish credits in Usage & billing.</p>}
+                {step === 3 && (
+                  <p className="mt-5 text-sm text-muted-foreground">
+                    Your Pals start preparing ideas once your Brand Identity is ready. Each idea
+                    uses 3 credits, a thumbnail 30, and a new shared web research pass 5. Research
+                    is on by default, recent sources are reused, and you can replenish credits in
+                    Usage & billing.
+                  </p>
+                )}
                 <div className="mt-3 flex gap-3">
                   {step > 0 ? (
                     <button
@@ -4806,7 +4813,10 @@ function SettingsView() {
       toast.success(
         result.status === "used"
           ? "Fresh sources are ready for your next ideas and campaigns."
-          : result.notice || "Research is paused. Enable it here to check fresh sources.",
+          : result.notice ||
+              (result.status === "not_needed"
+                ? "Add what your business offers in Brand Identity, then refresh research. No extra credits were charged."
+                : "Research is paused. Enable it here to check fresh sources."),
       );
       window.dispatchEvent(new Event("studio:credits-changed"));
     } catch (error) {

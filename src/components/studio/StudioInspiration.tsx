@@ -1,3 +1,4 @@
+import { studioErrorMessage } from "@/lib/studio-error-message";
 import { supabase } from "@/lib/supabase/client";
 import { StudioBrandBadge } from "./StudioBrandIdentity";
 import {
@@ -113,8 +114,7 @@ export function StudioInspirationProvider({ children }: { children: ReactNode })
       }
       await refresh();
     } catch (error) {
-      if (active.current === scope)
-        setMessage(error instanceof Error ? error.message : "Your Pals will try again.");
+      if (active.current === scope) setMessage(studioErrorMessage(error));
     } finally {
       running.current = false;
       if (active.current === scope) {
@@ -126,7 +126,7 @@ export function StudioInspirationProvider({ children }: { children: ReactNode })
   useEffect(() => {
     setSnapshot(empty);
     setMessage("");
-    void load().catch((e) => setMessage(e.message));
+    void load().catch((e) => setMessage(studioErrorMessage(e)));
     const timer = setInterval(() => void load().catch(() => {}), 30000);
     return () => clearInterval(timer);
   }, [load]);

@@ -1,3 +1,4 @@
+import { studioErrorMessage } from "./studio-error-message";
 import {
   InspirationRequest,
   InspirationBrief,
@@ -173,7 +174,10 @@ export async function handleStudioInspiration(request: Request): Promise<Respons
         }),
       );
     } catch (error) {
-      const message = error instanceof Error ? error.message : "This Pal will try again shortly.";
+      const message = studioErrorMessage(
+        error,
+        "Your Pal couldn’t finish the thumbnail. Any saved idea draft will be used on retry. Try Prepare my ideas again shortly, or return to Today.",
+      );
       await action(input.workspaceId, user.id, "fail", { ...lease, error: message }).catch(
         () => {},
       );
@@ -181,7 +185,7 @@ export async function handleStudioInspiration(request: Request): Promise<Respons
     }
   } catch (error) {
     return Response.json(
-      { error: error instanceof Error ? error.message : "Studio could not load your ideas." },
+      { error: studioErrorMessage(error) },
       {
         status: error instanceof Error && error.message.includes("session has expired") ? 401 : 400,
         headers: { "Cache-Control": "no-store" },

@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import {webcrypto} from 'node:crypto';
 import * as contract from '../src/lib/studio-mobile.ts';
+import * as errors from '../src/lib/studio-error-message.ts';
 const workspace='11111111-1111-4111-8111-111111111111',conversation='22222222-2222-4222-8222-222222222222',requestId='33333333-3333-4333-8333-333333333333';
 function fixture({fail=false,pending=false}={}){
  const operations=new Map();let calls=0;
@@ -12,6 +13,7 @@ function fixture({fail=false,pending=false}={}){
  const client={from(table){return builder({error:null,data:table==='conversations'?{id:conversation}:[]})}};
  const admin={async rpc(_name,input){const key=input.request_key;let op=operations.get(key);if(op)return{data:op.hash!==input.input_hash?{state:'mismatch'}:op};op={state:pending?'working':'claimed',hash:input.input_hash};operations.set(key,op);return{data:op}},from(){return{update(values){return builder({error:null},()=>{const op=operations.get(requestId);Object.assign(op,values)})}}}};
  const mocks={
+  './studio-error-message':errors,
   './studio-mobile':contract,
   './studio-auth.server':{async authorizedStudioClient(_token,wid){if(wid!==workspace)throw new Error('You do not have access to this workspace.');return{client,user:{id:'test-actor'}}}},
   './studio-credit-runtime.server':{studioBillingAdmin:()=>admin,withStudioCredits:(_a,_b,fn)=>fn(),StudioCreditReconciliationError:class extends Error{}},

@@ -1,3 +1,4 @@
+import { studioErrorMessage } from "./studio-error-message";
 import { MobileRequest, StudioBrief, validateMobileAction } from "./studio-mobile";
 import { authorizedStudioClient } from "./studio-auth.server";
 import {
@@ -196,8 +197,7 @@ export async function handleMobileStudio(request: Request) {
     });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Studio could not finish. Your draft is safe.";
+    const message = studioErrorMessage(error);
     return Response.json(
       { error: message },
       {

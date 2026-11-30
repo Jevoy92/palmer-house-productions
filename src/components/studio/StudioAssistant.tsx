@@ -1,3 +1,4 @@
+import { studioErrorMessage } from "@/lib/studio-error-message";
 import { StudioJourneyFromChat } from "./StudioJourney";
 import { composePalOpening } from "@/lib/pal-greetings";
 import { StudioCreditCost } from "./StudioCredits";
@@ -390,9 +391,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
         },
       }));
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Your Pal could not respond yet. Your draft is ready to retry.",
+        studioErrorMessage(error, "Your Pal could not respond yet. Your draft is ready to retry."),
       );
     } finally {
       sendingRef.current = false;
@@ -694,7 +693,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
             {threadError ? (
               <div role="alert" className="studio-chat-error">
                 <strong>We couldn’t open this conversation.</strong>
-                <p>{threadError}</p>
+                <p>{studioErrorMessage(threadError)}</p>
                 <button
                   type="button"
                   className="studio-chat-button"
@@ -707,6 +706,9 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
                 >
                   Try again
                 </button>
+                <Link to="/studio" className="studio-chat-button">
+                  Back to Today
+                </Link>
               </div>
             ) : conversationLoading && !conversationMessages.length ? (
               <p role="status" className="studio-chat-loading">

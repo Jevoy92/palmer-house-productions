@@ -113,9 +113,20 @@ export function StudioOnboardingResearch() {
       <h1 className="text-3xl font-bold">Your brand. Coming into focus.</h1>
       {loading && <StudioResearchProgress business={brand?.business_name || "your business"} />}
       {error && (
-        <p role="alert" className="rounded-xl bg-spotlight-soft p-4">
-          {error}
-        </p>
+        <div role="alert" className="rounded-xl bg-spotlight-soft p-4">
+          <p>{error}</p>
+          <p className="mt-2 text-sm">
+            You can continue with the details you entered and finish your kit from Brand Identity
+            later.
+          </p>
+          <button
+            className="secondary-action mt-3"
+            disabled={saving}
+            onClick={() => void finish(false)}
+          >
+            Continue to my Studio
+          </button>
+        </div>
       )}
       {profile && (
         <>

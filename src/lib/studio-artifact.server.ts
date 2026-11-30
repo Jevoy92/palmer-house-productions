@@ -1,5 +1,3 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-
 export function validateImageBytes(bytes: Uint8Array, mimeType: string) {
   const header = Buffer.from(bytes.subarray(0, 12));
   const valid =
@@ -15,6 +13,9 @@ export function validateImageBytes(bytes: Uint8Array, mimeType: string) {
 
 /** A real paginated PDF, with measured line wrapping and a text layer. */
 export async function renderStudioPdf(title: string, content: string) {
+  // Image validation is also used by logos and portraits. Loading the PDF
+  // renderer there can break every image endpoint if PDF initialization fails.
+  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
   const pdf = await PDFDocument.create();
   pdf.setTitle(title);
   pdf.setCreator("Palmer House Studio");

@@ -169,6 +169,7 @@ export function StudioInspirationProvider({ children }: { children: ReactNode })
       scope &&
       brand?.business_name &&
       brand?.description &&
+      !/^(not sure yet|not sure|to confirm|tbd)$/i.test(brand.description.trim()) &&
       kickoff.current !== scope
     ) {
       kickoff.current = scope;
@@ -264,9 +265,14 @@ function Progress() {
         ))}
       </div>
       {!busy && (
-        <button onClick={() => void prepare()}>
-          Prepare my ideas <ArrowRight size={16} />
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button onClick={() => void prepare()}>
+            Prepare my ideas <ArrowRight size={16} />
+          </button>
+          <Link to="/studio/brand" className="text-sm underline">
+            Review Brand Identity
+          </Link>
+        </div>
       )}
       <small>
         Included suggestions are bounded by your membership’s automatic preparation allowance. Saved

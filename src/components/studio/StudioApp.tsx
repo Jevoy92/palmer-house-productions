@@ -311,6 +311,9 @@ function StudioGate({
           <button onClick={() => void studio.retryWorkspace()} className="primary-action mt-6">
             Try again
           </button>
+          <a href="/" className="secondary-action mt-3">
+            Back to Palmer House
+          </a>
         </div>
       </main>
     );
@@ -3585,9 +3588,12 @@ function BrandStudio() {
       />
 
       {brandSaveError && (
-        <p role="alert" className="studio-chat-error mt-5">
-          {brandSaveError}
-        </p>
+        <div role="alert" className="studio-chat-error mt-5">
+          <p>{brandSaveError}</p>
+          <p className="mt-2 text-sm">
+            Your edits are still on this page. Try saving again, or copy them before leaving.
+          </p>
+        </div>
       )}
       <details className="group mt-6 rounded-xl border border-system/30 bg-system-soft/50">
         <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
@@ -3680,7 +3686,30 @@ function BrandStudio() {
                     >
                       <Eye className="size-4" /> See the guide so far
                     </button>
-                  ) : null}
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={() => void pullFromWebsite()}
+                        disabled={running}
+                        className="secondary-action"
+                      >
+                        Try research again · 5 credits
+                      </button>
+                      <button
+                        onClick={() => {
+                          setIntakeResult(null);
+                          setIntakeStep(-1);
+                          setActiveStep(0);
+                        }}
+                        className="secondary-action"
+                      >
+                        Enter details myself
+                      </button>
+                      <Link to="/studio" className="secondary-action">
+                        Back to Studio
+                      </Link>
+                    </div>
+                  )}
                 </div>
               ) : null}
             </div>

@@ -1593,6 +1593,9 @@ function IdeasBoard() {
           Campaigns <ArrowRight size={16} />
         </Link>
       </div>
+      <p className="mt-3 text-sm text-muted-foreground">
+        Keep a good thought. Shape it with a Pal. Come back when you’re ready to make it.
+      </p>
       <StudioJourneyList />
       <StudioIdeasBoard />
     </>

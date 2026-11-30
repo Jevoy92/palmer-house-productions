@@ -29,6 +29,8 @@ import "./studio-journey.css";
 type Asset = Tables<"campaign_assets">;
 export function StudioJourneyButton({ asset }: { asset: Asset }) {
   const [open, setOpen] = useState(false);
+  const { assets } = useStudio();
+  const current = assets.find((item) => item.id === asset.id) || asset;
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
@@ -46,7 +48,7 @@ export function StudioJourneyButton({ asset }: { asset: Asset }) {
           <Dialog.Close className="studio-icon-button journey-close" aria-label="Close content">
             <X size={20} />
           </Dialog.Close>
-          {open && <JourneyEditor asset={asset} />}
+          {open && <JourneyEditor asset={current} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -69,7 +71,7 @@ export function StudioJourneyList() {
   ) : null;
 }
 export function StudioJourneyFromChat({ conversationId }: { conversationId: string }) {
-  const { session, workspace, user, assets, conversations } = useStudio();
+  const { session, workspace, user, assets, conversations, refresh } = useStudio();
   const [created, setCreated] = useState<Asset | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -150,6 +152,9 @@ export function StudioJourneyFromChat({ conversationId }: { conversationId: stri
         .single();
       if (inserted.error) throw inserted.error;
       setCreated(inserted.data);
+      await refresh().catch(() =>
+        toast.info("Your script is saved. Reopen My Ideas to refresh the list."),
+      );
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Could not create your script. Retry to recover it.",
@@ -202,6 +207,11 @@ function JourneyEditor({ asset }: { asset: Asset }) {
     setError("");
     try {
       await work();
+      await studio
+        .refresh()
+        .catch(() =>
+          toast.info("Your changes are saved. Reopen the Studio to refresh the other views."),
+        );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save. Your edits are still here.");
     } finally {

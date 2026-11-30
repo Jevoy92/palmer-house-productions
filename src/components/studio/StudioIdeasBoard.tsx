@@ -275,21 +275,6 @@ export function StudioIdeasBoard() {
 
   return (
     <div className="studio-support studio-ideas-board mx-auto max-w-[88rem]">
-      <header className="flex flex-wrap items-end justify-between gap-5">
-        <div className="max-w-2xl">
-          <p className="studio-eyebrow text-system">Content ideas</p>
-          <h1 className="mt-3 text-3xl font-black tracking-[-.045em] sm:text-4xl">
-            Catch the useful thought.
-          </h1>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            Save a thought, link, or image. Keep the source and the problem it could solve, then
-            shape it into a campaign when you’re ready.
-          </p>
-        </div>
-        <Link to="/studio/create" className="secondary-action">
-          <Sparkles className="size-4" /> Create a campaign
-        </Link>
-      </header>
       <div className="mt-8 grid items-start gap-8 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] xl:gap-12">
         <section
           aria-labelledby="idea-capture-title"

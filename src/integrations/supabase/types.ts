@@ -1982,6 +1982,220 @@ export type Database = {
           },
         ]
       }
+      studio_inspiration_events: {
+        Row: {
+          created_at: string
+          id: string
+          idea_id: string
+          reason: string
+          user_id: string
+          vote: number
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          idea_id: string
+          reason?: string
+          user_id: string
+          vote: number
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          idea_id?: string
+          reason?: string
+          user_id?: string
+          vote?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_inspiration_events_idea_id_fkey"
+            columns: ["idea_id"]
+            isOneToOne: false
+            referencedRelation: "studio_inspirations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "studio_inspiration_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_inspiration_feedback: {
+        Row: {
+          idea_id: string
+          reason: string
+          updated_at: string
+          user_id: string
+          vote: number
+          workspace_id: string
+        }
+        Insert: {
+          idea_id: string
+          reason?: string
+          updated_at?: string
+          user_id: string
+          vote: number
+          workspace_id: string
+        }
+        Update: {
+          idea_id?: string
+          reason?: string
+          updated_at?: string
+          user_id?: string
+          vote?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_inspiration_feedback_idea_id_fkey"
+            columns: ["idea_id"]
+            isOneToOne: false
+            referencedRelation: "studio_inspirations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "studio_inspiration_feedback_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_inspiration_slots: {
+        Row: {
+          campaign_id: string | null
+          current_id: string | null
+          error: string | null
+          expires_at: string | null
+          needs_refill: boolean
+          pal: string
+          pending: Json | null
+          retry_at: string | null
+          revision: number
+          token: string | null
+          workspace_id: string
+        }
+        Insert: {
+          campaign_id?: string | null
+          current_id?: string | null
+          error?: string | null
+          expires_at?: string | null
+          needs_refill?: boolean
+          pal: string
+          pending?: Json | null
+          retry_at?: string | null
+          revision?: number
+          token?: string | null
+          workspace_id: string
+        }
+        Update: {
+          campaign_id?: string | null
+          current_id?: string | null
+          error?: string | null
+          expires_at?: string | null
+          needs_refill?: boolean
+          pal?: string
+          pending?: Json | null
+          retry_at?: string | null
+          revision?: number
+          token?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_inspiration_slots_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "studio_inspiration_slots_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_inspirations: {
+        Row: {
+          body: Json
+          campaign_id: string
+          checks: number[]
+          created_at: string
+          id: string
+          image_path: string
+          owner_edited: boolean
+          pal: string
+          revision: number
+          state: string
+          suggested_date: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          body: Json
+          campaign_id: string
+          checks?: number[]
+          created_at?: string
+          id: string
+          image_path: string
+          owner_edited?: boolean
+          pal: string
+          revision: number
+          state?: string
+          suggested_date: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          body?: Json
+          campaign_id?: string
+          checks?: number[]
+          created_at?: string
+          id?: string
+          image_path?: string
+          owner_edited?: boolean
+          pal?: string
+          revision?: number
+          state?: string
+          suggested_date?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_inspirations_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "studio_inspirations_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "campaign_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "studio_inspirations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       studio_membership_checkouts: {
         Row: {
           attempt_id: string
@@ -3322,6 +3536,10 @@ export type Database = {
       studio_credit_cost_snapshot: { Args: never; Returns: Json }
       studio_credit_snapshot: {
         Args: { period_start: string; target_workspace_id: string }
+        Returns: Json
+      }
+      studio_inspiration_action: {
+        Args: { action: string; actor: string; payload?: Json; wid: string }
         Returns: Json
       }
       sync_studio_subscription: {

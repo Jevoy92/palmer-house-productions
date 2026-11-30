@@ -556,3 +556,12 @@ html[data-site-theme="dark"] .ny-page {
   color: var(--site-muted);
   font-weight: 500;
 }
+.ny-price-pitch {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.ny-price-pitch b {
+  color: var(--ny-accent);
+}

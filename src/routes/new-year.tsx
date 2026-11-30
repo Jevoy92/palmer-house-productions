@@ -152,7 +152,7 @@ function NewYearPage() {
               Your choice of cuts.
             </h2>
             <p>
-              Start with one filming session and one finished minute each month. Choose one
+              Get monthly video content for your business: one filming session and one finished minute each month. Choose one
               60-second video, two 30-second videos, four 15-second videos—or mix them. Need more?
               Add finished minutes and sessions in your custom plan.
             </p>
@@ -210,6 +210,11 @@ function NewYearPage() {
                 ))}
               </div>
               <div className="ny-price" aria-live="polite">
+                <p className="ny-price-pitch">
+                  Get monthly video content for your business for{" "}
+                  <b>{money(monthly)}/month</b> on a {term}-month plan
+                  {phase === "active" ? " this Cyber Week." : "."}
+                </p>
                 <s>{money(standard)}</s>
                 <strong>
                   {money(monthly)}

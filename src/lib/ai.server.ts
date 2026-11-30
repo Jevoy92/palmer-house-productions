@@ -109,6 +109,13 @@ export async function parseStructured<T extends z.ZodTypeAny>(
   });
 
   reported(completion.usage);
+  if (completion.choices[0]?.finish_reason === "length") {
+    console.error("Studio structured AI incomplete", {
+      schema: schemaName,
+      reason: "output_limit",
+    });
+    throw new Error("AI_OUTPUT_LIMIT");
+  }
   const raw = completion.choices[0]?.message?.content;
   if (!raw) throw new Error("The AI returned an empty response. Please try again.");
   return schema.parse(JSON.parse(raw)) as z.infer<T>;

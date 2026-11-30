@@ -53,6 +53,10 @@ async function firecrawl(action: "search" | "scrape", body: Record<string, unkno
   if (!response.ok) {
     await response.body?.cancel();
     console.error("Studio research provider failure", { action, status: response.status });
+    // A site may deny one page even when the search and other reads succeeded.
+    // Skip this source; do not discard usable evidence or retry around the block.
+    if (action === "scrape" && response.status === 403)
+      throw new Error("This page does not allow automated reading. Choose another public source.");
     if (
       (response.status >= 300 && response.status < 400) ||
       [401, 402, 403, 429].includes(response.status) ||

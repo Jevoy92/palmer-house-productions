@@ -166,6 +166,7 @@ export type StudioContextValue = {
   loadError: string | null;
   retryWorkspace: () => Promise<void>;
   busy: boolean;
+  activeReply: { conversationId: string; progress: string } | null;
   session: Session | null;
   user: User | null;
   profile: Profile | null;
@@ -318,6 +319,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const conversationRequest = useRef(0);
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [activeReply, setActiveReply] = useState<{
+    conversationId: string;
+    progress: string;
+  } | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -333,6 +338,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
   const [conversationMessages, setConversationMessages] = useState<AssistantMessage[]>([]);
+  const pendingReplyMessage = useRef<AssistantMessage | null>(null);
   const [conversationDrafts, setConversationDrafts] = useState<Record<string, ConversationDraft>>(
     {},
   );
@@ -1010,6 +1016,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (request !== conversationRequest.current) return;
         const rows = messages.data || [];
         const page = rows.slice(0, MESSAGE_PAGE).reverse();
+        const pending = pendingReplyMessage.current;
+        if (pending?.conversation_id === id && !page.some((message) => message.id === pending.id))
+          page.push(pending);
         activeConversationRef.current = conversation.data;
         messagesRef.current = page;
         setActiveConversation(conversation.data);
@@ -1099,6 +1108,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         conversationId ||
         activeConversationRef.current?.id ||
         (await startConversation(pal, titleFromMessage(question)));
+      setActiveReply({ conversationId: threadId, progress: "Getting your question ready…" });
       const recoveryKey = `studio.reply:${session.user.id}:${workspace.id}:${threadId}`;
       const request = {
         version: 1 as const,
@@ -1125,11 +1135,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         created_at: new Date().toISOString(),
       };
       optimisticId = userMessage.id;
+      pendingReplyMessage.current = userMessage;
       setAssistantMessages((current) => [...current, userMessage]);
       if (activeConversationRef.current?.id === threadId) {
         setConversationMessages((current) => [...current, userMessage]);
       }
       let polling = false;
+      let progressActive = true;
       const poll = async () => {
         if (polling) return;
         polling = true;
@@ -1150,8 +1162,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           });
           if (status.ok) {
             const value = await status.json();
-            if (palProgressText[value.progress])
+            if (progressActive && palProgressText[value.progress]) {
+              setActiveReply({
+                conversationId: threadId,
+                progress: palProgressText[value.progress],
+              });
               options?.onProgress?.(palProgressText[value.progress]);
+            }
           }
         } catch {
           /* Progress is advisory; keep the original request and result intact. */
@@ -1184,6 +1201,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         }
         return value as Awaited<ReturnType<typeof askStudioPal>>;
       })().finally(() => {
+        progressActive = false;
         window.clearInterval(timer);
         notifyCreditBalance();
       });
@@ -1272,6 +1290,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       throw error;
     } finally {
       sending.current = false;
+      pendingReplyMessage.current = null;
+      setActiveReply(null);
       setBusy(false);
     }
   }
@@ -1857,6 +1877,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     loadError,
     retryWorkspace,
     busy,
+    activeReply,
     session,
     user: session?.user || null,
     profile,

@@ -55,7 +55,7 @@ export async function answerWithPalResearch(input: {
       "pal_research_decision",
       PAL_RESEARCH_PLANNER,
       publicPlannerInput(input.question, input.brand),
-      { maxInputTokens: 5000, maxOutputTokens: 350, timeoutMs: 15000 },
+      { maxInputTokens: 5000, maxOutputTokens: 1024, timeoutMs: 30000 },
     );
   } catch {
     return answer({

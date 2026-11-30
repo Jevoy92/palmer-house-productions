@@ -94,6 +94,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
     assets,
     brand,
     busy,
+    activeReply,
     calendar,
     campaigns,
     ideas,
@@ -219,7 +220,9 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
   routeRef.current = conversationId;
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const presenceKey = `${workspace?.id || "workspace"}:${draftKey}:${customPal?.id || selected}:${greetingCycle}:${navigationKey || "arrival"}`;
-  const actualWork = sending || artifactBusy || building;
+  // Provider state survives the new-conversation route mounting a fresh composer.
+  const replying = sending || Boolean(activeReply && activeReply.conversationId === conversationId);
+  const actualWork = replying || artifactBusy || building;
   useEffect(() => {
     // Creating a thread changes its URL during a request. Keep that arrival quiet too.
     if (actualWork) setDismissedOpening(presenceKey);
@@ -631,7 +634,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
             <PalAvatar
               pal={pal}
               size="md"
-              activity={artifactBusy || building ? "creating" : sending ? "thinking" : "idle"}
+              activity={artifactBusy || building ? "creating" : replying ? "thinking" : "idle"}
               ring={false}
             />
             <span>
@@ -1006,16 +1009,18 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
               aria-label="Send message"
               className="studio-composer-send"
             >
-              {sending ? (
+              {replying ? (
                 <LoaderCircle size={21} className="animate-spin" />
               ) : (
                 <ArrowUp size={22} />
               )}
             </button>
           </div>
-          {sending && (
+          {replying && (
             <p role="status" aria-live="polite" className="studio-research-progress">
-              {replyProgress}
+              {activeReply && activeReply.conversationId === conversationId
+                ? activeReply.progress
+                : replyProgress}
             </p>
           )}
           <label className="studio-research-choice">

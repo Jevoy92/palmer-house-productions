@@ -1,3 +1,4 @@
+import { StudioLiveVoice } from "./StudioLiveVoice";
 import { studioErrorMessage } from "@/lib/studio-error-message";
 import { StudioJourneyFromChat } from "./StudioJourney";
 import { composePalOpening } from "@/lib/pal-greetings";
@@ -643,6 +644,10 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
             </span>
           </button>
           <div className="studio-chat-header-actions">
+            <StudioLiveVoice
+              pal={selected}
+              disabled={actualWork || busy || conversationLoading || Boolean(threadError)}
+            />
             <button
               type="button"
               className="studio-chat-icon"

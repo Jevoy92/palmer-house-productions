@@ -193,7 +193,7 @@ export function StudioInspirationProvider({ children }: { children: ReactNode })
     </Context.Provider>
   );
 }
-function useExperience() {
+export function useExperience() {
   const value = useContext(Context);
   if (!value) throw new Error("Visual Studio context required");
   return value;
@@ -210,7 +210,7 @@ function Portrait({ idea }: { idea: Inspiration }) {
     </div>
   );
 }
-function Cover({ idea, wide = false }: { idea: Inspiration; wide?: boolean }) {
+export function Cover({ idea, wide = false }: { idea: Inspiration; wide?: boolean }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [idea.image_url]);
   return (
@@ -269,14 +269,17 @@ function Progress() {
           <button onClick={() => void prepare()}>
             Prepare my ideas <ArrowRight size={16} />
           </button>
-          <Link to="/studio/billing" className="text-sm underline">Credits & top-ups</Link>
+          <Link to="/studio/billing" className="text-sm underline">
+            Credits & top-ups
+          </Link>
           <Link to="/studio/brand" className="text-sm underline">
             Review Brand Identity
           </Link>
         </div>
       )}
       <small>
-        Each new idea uses 3 credits; its thumbnail uses 30. Fresh shared research adds 5 credits when needed. Recent research is reused across your Pals. Saved work is always kept.
+        Each new idea uses 3 credits; its thumbnail uses 30. Fresh shared research adds 5 credits
+        when needed. Recent research is reused across your Pals. Saved work is always kept.
       </small>
     </div>
   );
@@ -434,7 +437,7 @@ function IdeaDialog({ id, close }: { id: string | null; close: () => void }) {
     </Dialog>
   );
 }
-function PostEditor({ idea }: { idea: Inspiration }) {
+export function PostEditor({ idea }: { idea: Inspiration }) {
   const { mutate } = useExperience();
   const [step, setStep] = useState(0);
   const [body, setBody] = useState(idea.body);

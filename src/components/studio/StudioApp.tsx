@@ -1,3 +1,4 @@
+import { StudioCreativeTools } from "./StudioCreativeTools";
 import { StudioOnboardingResearch } from "./StudioOnboardingResearch";
 import { StudioResearchProgress } from "./StudioResearchProgress";
 import { StudioSettingsOverview } from "./StudioBusinessPal";
@@ -1184,6 +1185,7 @@ function renderView(
   if (view === "home")
     return (
       <>
+        <StudioCreativeTools />
         <StudioVisualIdeas compact />
         <details className="mt-12">
           <summary className="cursor-pointer text-sm font-semibold">
@@ -1196,6 +1198,7 @@ function renderView(
   if (view === "feed")
     return (
       <>
+        <StudioCreativeTools />
         <StudioVisualIdeas compact />
         <div className="mt-12">
           <StudioFeed />

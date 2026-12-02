@@ -1,3 +1,4 @@
+import { appendKeptStudioIdeas } from "./studio-creative-tools";
 import { buildBrandVoiceContext } from "./studio-voice";
 import { studioErrorMessage } from "./studio-error-message";
 import {
@@ -69,6 +70,38 @@ export async function handleStudioInspiration(request: Request): Promise<Respons
         user.id,
         "snapshot",
       )) as unknown as InspirationSnapshot;
+      // A replacement slot must not make an owner's kept idea disappear from Saved.
+      // Membership has already been verified; both queries remain workspace/user scoped.
+      const admin = studioBillingAdmin();
+      const votes = await admin
+        .from("studio_inspiration_feedback")
+        .select("idea_id")
+        .eq("workspace_id", input.workspaceId)
+        .eq("user_id", user.id)
+        .eq("vote", 1)
+        .order("updated_at", { ascending: false })
+        .limit(200);
+      if (votes.error) throw new Error("Saved ideas could not load. Refresh your Studio to retry.");
+      const likedIds = new Set<string>(
+        (votes.data || []).map((item: { idea_id: string }) => item.idea_id),
+      );
+      if (likedIds.size) {
+        const kept = await admin
+          .from("studio_inspirations")
+          .select("*")
+          .eq("workspace_id", input.workspaceId)
+          .eq("state", "archived")
+          .in("id", [...likedIds])
+          .limit(200);
+        if (kept.error)
+          throw new Error("Saved ideas could not load. Refresh your Studio to retry.");
+        snapshot.ideas = appendKeptStudioIdeas(
+          snapshot.ideas,
+          kept.data || [],
+          input.workspaceId,
+          likedIds,
+        );
+      }
       const paths = snapshot.ideas
         .map((i) => i.image_path)
         .filter((p) => p.startsWith(input.workspaceId + "/generated/") && !p.includes(".."));

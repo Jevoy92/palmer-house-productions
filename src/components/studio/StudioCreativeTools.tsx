@@ -154,7 +154,7 @@ function CreativeTools() {
           if (!open && !busy) setTool(null);
         }}
       >
-        <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
+        <DialogContent className="studio-tool-dialog max-h-[90dvh] max-w-2xl overflow-y-auto">
           <DialogTitle>
             {selected ? selected.body.title : tools.find((v) => v.id === tool)?.title}
           </DialogTitle>

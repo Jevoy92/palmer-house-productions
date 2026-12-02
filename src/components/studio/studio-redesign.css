@@ -1,6 +1,7 @@
 /* Studio tokens are independent of the public website palette. */
 /* Surfaces belong to the theme. Only small accents belong to the selected Pal. */
-.studio-app {
+.studio-app,
+.studio-tool-dialog {
   --studio-canvas: #ffffff;
   --studio-surface: #ffffff;
   --studio-soft: #f4f4f4;
@@ -47,7 +48,8 @@
   background: var(--studio-canvas);
   font-family: "Satoshi", var(--font-body), sans-serif;
 }
-html[data-studio-theme="dark"] .studio-app {
+html[data-studio-theme="dark"] .studio-app,
+html[data-studio-theme="dark"] .studio-tool-dialog {
   color-scheme: dark;
   --studio-canvas: #101010;
   --studio-surface: #191919;
@@ -70,19 +72,23 @@ html[data-studio-theme="dark"] .studio-app {
   --evergreen-ink: #aacc94;
   --evergreen-soft: #272f23;
 }
-html[data-studio-pal-lane="reel"] .studio-app {
+html[data-studio-pal-lane="reel"] .studio-app,
+html[data-studio-pal-lane="reel"] .studio-tool-dialog {
   --studio-accent: var(--reel-ink);
   --studio-accent-soft: var(--reel-soft);
 }
-html[data-studio-pal-lane="system"] .studio-app {
+html[data-studio-pal-lane="system"] .studio-app,
+html[data-studio-pal-lane="system"] .studio-tool-dialog {
   --studio-accent: var(--system-ink);
   --studio-accent-soft: var(--system-soft);
 }
-html[data-studio-pal-lane="evergreen"] .studio-app {
+html[data-studio-pal-lane="evergreen"] .studio-app,
+html[data-studio-pal-lane="evergreen"] .studio-tool-dialog {
   --studio-accent: var(--evergreen-ink);
   --studio-accent-soft: var(--evergreen-soft);
 }
-html[data-studio-pal-lane="neutral"] .studio-app {
+html[data-studio-pal-lane="neutral"] .studio-app,
+html[data-studio-pal-lane="neutral"] .studio-tool-dialog {
   --studio-accent: var(--studio-text);
   --studio-accent-soft: var(--studio-soft);
   --studio-action-text: var(--studio-surface);

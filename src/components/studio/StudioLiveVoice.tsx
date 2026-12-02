@@ -287,7 +287,7 @@ function VoiceConversation({ pal, disabled }: { pal: PalName; disabled?: boolean
           setOpen(value);
         }}
       >
-        <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
+        <DialogContent className="studio-tool-dialog max-h-[90dvh] max-w-lg overflow-y-auto">
           <DialogTitle>Talk with {person.name}</DialogTitle>
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">
             AI voice conversation

@@ -411,6 +411,13 @@ test("avatar generation applies server-owned 3D style and stores only a private 
   assert.equal(f.writes.filter((write) => write.table === "campaign_assets").length, 0);
   assert.match(palAvatarPrompt("Nova", "A red scarf"), /No lettering/);
 });
+test("custom Pal full-body direction does not inherit the legacy chest-up crop", () => {
+  const prompt = palAvatarPrompt("Pip", "Style: Playful clay. A green jacket.", "full-body");
+  assert.match(prompt, /entire fictional character from head to feet/);
+  assert.match(prompt, /honor that direction/);
+  assert.doesNotMatch(prompt, /Chest-up crop|keep the required visual style/);
+  assert.match(palAvatarPrompt("Pip", "A green jacket"), /Chest-up crop/);
+});
 test("unauthorized or oversized portraits never reach private storage", async () => {
   const denied = fixture({ denied: true });
   await assert.rejects(

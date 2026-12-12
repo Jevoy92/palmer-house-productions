@@ -261,11 +261,20 @@ export const generateStudioArtifact = createServerFn({ method: "POST" })
       let mimeType: string;
       let extension: string;
       let content = input.content || "";
+      let artStyleId: string | undefined;
       if (input.kind === "image") {
+        const recent = await (
+          await import("./studio-art-direction.server")
+        ).recentStudioArtwork(client, data.workspaceId);
+        if (imageBrief?.purpose === "cover" || imageBrief?.purpose === "social")
+          artStyleId = (await import("./studio-art-direction")).chooseArtStyle(
+            imageBrief.title,
+            recent,
+          ).id;
         const image = await (
           await import("./ai.server")
         ).generateStudioImage(
-          assetImagePrompt(imageBrief!, input.prompt, knowledge),
+          assetImagePrompt(imageBrief!, input.prompt, knowledge, recent),
           (
             await (
               await import("./studio-brand-logo.server")
@@ -312,6 +321,7 @@ export const generateStudioArtifact = createServerFn({ method: "POST" })
           prompt: input.prompt,
           createdBy: user.id,
           ...(imageBrief ? { imageBrief } : {}),
+          ...(artStyleId ? { artStyleId, artDirectionVersion: 1 } : {}),
           ...(target?.data
             ? {
                 targetAssetId: target.data.id,

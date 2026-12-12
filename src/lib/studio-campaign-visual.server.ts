@@ -1,3 +1,5 @@
+import { recentStudioArtwork } from "./studio-art-direction.server";
+import { chooseArtStyle } from "./studio-art-direction";
 import type { z } from "zod";
 import { CampaignVisualRequest, campaignVisualPrompt } from "./studio-campaign-visual";
 import { authorizedStudioClient } from "./studio-auth.server";
@@ -78,10 +80,12 @@ export async function createCampaignVisual(
       ).loadStudioBrandLogo(client, auth.workspaceId)
     )?.dataUrl;
   }
+  const recent =
+    input.role === "campaign_cover" ? await recentStudioArtwork(client, auth.workspaceId) : [];
   const knowledge = await loadWorkspaceKnowledge(client, auth.workspaceId);
   return withStudioCredits(auth, "image", async () => {
     const image = await generateStudioImage(
-      campaignVisualPrompt(campaign.data!, input, knowledge),
+      campaignVisualPrompt(campaign.data!, input, knowledge, recent, requestID),
       reference,
       referenceKind,
     );
@@ -104,6 +108,9 @@ export async function createCampaignVisual(
         mimeType: image.mimeType,
         generated: true,
         visualRole: input.role,
+        ...(input.role === "campaign_cover"
+          ? { artStyleId: chooseArtStyle(requestID, recent).id, artDirectionVersion: 1 }
+          : {}),
         direction: input.direction,
         colors: input.colors,
         style: input.style,

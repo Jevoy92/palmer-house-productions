@@ -204,6 +204,13 @@ export async function handleMobileStudio(request: Request) {
         const result = await sharedPalResearch(auth, true);
         return { ...result, sources: result.sources.map(({ title, url }) => ({ title, url })) };
       }
+      if (input.action === "campaignVisual") {
+        return (await import("./studio-campaign-visual.server")).createCampaignVisual(
+          auth,
+          input.campaignVisual!,
+          input.requestId!,
+        );
+      }
       if (input.action === "businessPal") {
         const { createBusinessPal } = await import("./studio-business-pal.server");
         return createBusinessPal(auth, client, input.palDesign!);

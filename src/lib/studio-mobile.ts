@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CampaignVisualRequest } from "./studio-campaign-visual.ts";
 import { palNames } from "./studio-model.ts";
 
 export const MobileRequest = z.object({
@@ -15,8 +16,10 @@ export const MobileRequest = z.object({
     "forgetMemory",
     "credits",
     "businessPal",
+    "campaignVisual",
     "saveBusinessPal",
   ]),
+  campaignVisual: CampaignVisualRequest.optional(),
   requestId: z.string().uuid().optional(),
   webResearch: z.boolean().optional(),
   palProfileId: z.string().uuid().optional(),
@@ -53,9 +56,15 @@ export const StudioBrief = z.object({
 });
 export function validateMobileAction(input: z.infer<typeof MobileRequest>) {
   if (
-    ["reply", "replyStatus", "refreshResearch", "brief", "analyze", "businessPal"].includes(
-      input.action,
-    ) &&
+    [
+      "reply",
+      "replyStatus",
+      "refreshResearch",
+      "brief",
+      "analyze",
+      "businessPal",
+      "campaignVisual",
+    ].includes(input.action) &&
     !input.requestId
   )
     throw new Error("A request identifier is required.");
@@ -76,5 +85,7 @@ export function validateMobileAction(input: z.infer<typeof MobileRequest>) {
     (!input.palDesign?.path || !input.palDesign.expectedUpdatedAt)
   )
     throw new Error("Preview your Pal before saving.");
+  if (input.action === "campaignVisual" && !input.campaignVisual)
+    throw new Error("Choose a campaign and image direction first.");
   return input;
 }

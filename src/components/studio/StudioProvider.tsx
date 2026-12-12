@@ -1192,7 +1192,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           if (result.status === 422) {
             try {
               sessionStorage.removeItem(recoveryKey);
-            } catch {}
+            } catch {
+              // Storage may be unavailable; preserve the server error and recovery UI.
+            }
           }
           throw new Error(
             value.error ||

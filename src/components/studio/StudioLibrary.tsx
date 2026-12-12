@@ -1,3 +1,4 @@
+import { campaignCover, attachedCampaignVisual } from "@/lib/studio-campaign-visual";
 import { Link, useSearch, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -5,7 +6,7 @@ import { ChevronRight, Search, Grid2X2, List, Heart, Download, Pencil, X } from 
 import { toast } from "sonner";
 import { useStudio } from "./StudioProvider";
 import { StudioGraphic } from "./StudioGraphic";
-import { StudioAssetVisual, studioAssetLabel } from "./StudioAssetVisual";
+import { StudioAssetVisual, studioAssetLabel, studioAssetMetadata } from "./StudioAssetVisual";
 import { StudioChatEditor } from "./StudioChatArtifacts";
 import "./studio-chat.css";
 import { StudioCopyButton } from "./StudioAssetActions";
@@ -16,7 +17,7 @@ import { useStudioMotion } from "./studio-motion";
 import "./studio-library.css";
 
 export function StudioLibrary() {
-  const { assets, campaigns, workspace, getArtifactUrl } = useStudio();
+  const { assets, campaigns, workspace, getArtifactUrl, updateAsset } = useStudio();
   const navigate = useNavigate();
   const { guide } = useGuide();
   const { reduceMotion, transition, fadeTransition } = useStudioMotion();
@@ -29,6 +30,7 @@ export function StudioLibrary() {
   const [filter, setFilter] = useState("All");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [restoring, setRestoring] = useState<string | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const favoriteKey = `phs.library.favorites.${workspace?.id || "guest"}`;
   useEffect(() => {
@@ -47,13 +49,20 @@ export function StudioLibrary() {
       assets.filter((a) => {
         const type =
           filter === "All" ||
+          filter === "Archived" ||
           (filter === "Posts" && /post|caption|carousel/.test(a.kind)) ||
           (filter === "Images" && a.kind === "image") ||
           (filter === "Articles" && /article|blog|newsletter|faq/.test(a.kind)) ||
           (filter === "Scripts" && /script/.test(a.kind)) ||
           (filter === "Documents" && /document|pdf/.test(a.kind)) ||
           (filter === "Saved" && favorites.includes(a.id));
-        return type && `${a.title} ${a.content}`.toLowerCase().includes(query.toLowerCase());
+        const archived = studioAssetMetadata(a).library_archived === true;
+        return (
+          (filter === "Archived" || filter === "Images" || !attachedCampaignVisual(a, assets)) &&
+          archived === (filter === "Archived") &&
+          type &&
+          `${a.title} ${a.content}`.toLowerCase().includes(query.toLowerCase())
+        );
       }),
     [assets, filter, query, favorites],
   );
@@ -126,21 +135,34 @@ export function StudioLibrary() {
           label="Filter library"
           value={filter}
           onChange={setFilter}
-          options={["All", "Posts", "Images", "Articles", "Scripts", "Documents", "Saved"].map(
-            (value) => ({ value, label: value }),
-          )}
+          options={[
+            "All",
+            "Posts",
+            "Images",
+            "Articles",
+            "Scripts",
+            "Documents",
+            "Saved",
+            "Archived",
+          ].map((value) => ({ value, label: value }))}
         />
         <p className="sr-only" role="status">
           {announcement}
         </p>
-        {campaigns.length > 0 && (
+        {filter !== "Archived" && campaigns.length > 0 && (
           <div className="studio-library-folders">
             {campaigns.slice(0, 3).map((c) => (
               <Link key={c.id} to="/studio/campaigns/$campaignId" params={{ campaignId: c.id }}>
-                <StudioGraphic name="library" size={45} />
+                <div className="studio-library-campaign-cover">
+                  {campaignCover(c, assets) ? (
+                    <StudioAssetVisual asset={campaignCover(c, assets)!} />
+                  ) : (
+                    <span>Create a campaign cover</span>
+                  )}
+                </div>
                 <span>
                   <strong>{c.title}</strong>
-                  <small>{assets.filter((a) => a.campaign_id === c.id).length} drafts</small>
+                  <small>Open campaign</small>
                 </span>
                 <ChevronRight size={20} />
               </Link>
@@ -149,7 +171,13 @@ export function StudioLibrary() {
         )}
         <div className="studio-library-sectionbar">
           <h2>
-            {query ? "Search results" : filter === "Saved" ? "Your saved picks" : "Recently saved"}
+            {query
+              ? "Search results"
+              : filter === "Archived"
+                ? "Archived files"
+                : filter === "Saved"
+                  ? "Your saved picks"
+                  : "Recently saved"}
             <span className="studio-library-result-count" role="status">
               {visible.length} {visible.length === 1 ? "item" : "items"}
             </span>
@@ -221,6 +249,35 @@ export function StudioLibrary() {
                     })}
                   </p>
                   <div className="studio-library-card-actions">
+                    {filter === "Archived" && (
+                      <button
+                        className="secondary-action"
+                        disabled={restoring !== null}
+                        onClick={() => {
+                          setRestoring(asset.id);
+                          void updateAsset(asset.id, {
+                            metadata: {
+                              ...studioAssetMetadata(asset),
+                              library_archived: false,
+                            } as typeof asset.metadata,
+                          })
+                            .then(() => {
+                              setAnnouncement(`${asset.title} restored to Library.`);
+                              toast.success("Restored to Library");
+                            })
+                            .catch((error: unknown) =>
+                              toast.error(
+                                error instanceof Error
+                                  ? error.message
+                                  : "Could not restore this file. Try again.",
+                              ),
+                            )
+                            .finally(() => setRestoring(null));
+                        }}
+                      >
+                        {restoring === asset.id ? "Restoring…" : "Restore to Library"}
+                      </button>
+                    )}
                     <button
                       className="secondary-action"
                       onClick={() => setSelected({ id: asset.id, mode: "edit" })}

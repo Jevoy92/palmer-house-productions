@@ -5,7 +5,9 @@ import { productionTermPrice } from "@/lib/production-contracts";
 import { SESSION_PRICE, FINISHED_MINUTE_PRICE } from "@/lib/pricing-catalog";
 import "./january-campaign.css";
 
-const FROM_PRICE = productionTermPrice(SESSION_PRICE + FINISHED_MINUTE_PRICE, 12).toLocaleString("en-US");
+const FROM_PRICE = productionTermPrice(SESSION_PRICE + FINISHED_MINUTE_PRICE, 12).toLocaleString(
+  "en-US",
+);
 export function JanuaryCampaignBanner() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { phase, remaining } = useJanuaryCampaign();
@@ -20,8 +22,8 @@ export function JanuaryCampaignBanner() {
       {remaining && (
         <span className="ny-banner-time" aria-label="Time left in the offer">
           {remaining.days}d {String(remaining.hours).padStart(2, "0")}h{" "}
-          {String(remaining.minutes).padStart(2, "0")}m{" "}
-          {String(remaining.seconds).padStart(2, "0")}s left
+          {String(remaining.minutes).padStart(2, "0")}m {String(remaining.seconds).padStart(2, "0")}
+          s left
         </span>
       )}
       <span>

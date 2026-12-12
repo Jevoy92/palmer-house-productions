@@ -92,3 +92,21 @@ test("paid image requests require a stable ID and bounded campaign input", () =>
     cid,
   );
 });
+
+test("unselected generated covers do not replace the current legacy artwork", () => {
+  const old = image("old", { visualConcept: true });
+  const candidate = image(
+    "candidate",
+    { visualRole: "campaign_cover" },
+    { created_at: "2026-12-12" },
+  );
+  assert.equal(campaignCover(campaign, [candidate, old])?.id, "old");
+  assert.equal(campaignCover(campaign, [candidate]), undefined);
+  assert.equal(
+    campaignCover({ ...campaign, strategy: { campaign_visual: { coverAssetId: "candidate" } } }, [
+      candidate,
+      old,
+    ])?.id,
+    "candidate",
+  );
+});

@@ -63,8 +63,9 @@ export function campaignCover<T extends VisualAsset>(
     .filter((a) => {
       const metadata = object(a.metadata);
       return (
-        !["video_thumbnail", "personal_reference"].includes(String(metadata.visualRole || "")) &&
-        object(metadata.imageBrief).purpose !== "thumbnail"
+        !["campaign_cover", "video_thumbnail", "personal_reference"].includes(
+          String(metadata.visualRole || ""),
+        ) && object(metadata.imageBrief).purpose !== "thumbnail"
       );
     })
     .sort(

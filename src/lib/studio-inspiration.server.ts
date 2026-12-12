@@ -56,7 +56,8 @@ async function dailyAction(wid: string, actor: string, name: "daily_snapshot" | 
   try {
     return await action(wid, actor, name);
   } catch (error) {
-    if (error instanceof Error && error.message.includes("Unsupported inspiration action")) return undefined;
+    if (error instanceof Error && error.message.includes("Unsupported inspiration action"))
+      return undefined;
     throw error;
   }
 }

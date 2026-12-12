@@ -625,7 +625,6 @@ export type Database = {
           is_legacy: boolean
           last_message_at: string
           message_count: number
-          pal_profile_id: string | null
           pal: string
           title: string
           updated_at: string
@@ -640,7 +639,6 @@ export type Database = {
           is_legacy?: boolean
           last_message_at?: string
           message_count?: number
-          pal_profile_id?: string | null
           pal?: string
           title?: string
           updated_at?: string
@@ -654,7 +652,6 @@ export type Database = {
           is_legacy?: boolean
           last_message_at?: string
           message_count?: number
-          pal_profile_id?: string | null
           pal?: string
           title?: string
           updated_at?: string
@@ -3551,10 +3548,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      save_studio_business_pal: {
-        Args: { wid: string; expected_at: string; pal_name: string; direction: string; image_path: string; personality_text: string }
-        Returns: Json
-      }
       add_credits: {
         Args: {
           p_amount: number

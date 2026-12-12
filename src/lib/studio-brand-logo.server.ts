@@ -134,7 +134,7 @@ export async function handleStudioBrandLogo(request: Request) {
     if (ref.error) throw new Error("The uploaded logo could not be linked. Please retry.");
     const saved = await client
       .from("brand_profiles")
-      .update({ brand_details: { ...details, logo_reference_id: id } as Json })
+      .update({ brand_details: { ...details, logo_reference_id: id } as Exclude<Json, null> })
       .eq("workspace_id", workspaceId)
       .eq("updated_at", profile.data.updated_at)
       .select("updated_at")

@@ -21,7 +21,7 @@ import {
   type StudioPalProfile,
 } from "./studio-recovery";
 
-const json = (value: unknown) => value as Json;
+const json = (value: object) => value as Exclude<Json, null>;
 const auth = async (data: { accessToken: string; workspaceId: string }) =>
   (await import("./studio-auth.server")).authorizedStudioClient(data.accessToken, data.workspaceId);
 

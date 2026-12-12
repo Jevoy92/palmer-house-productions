@@ -10,6 +10,7 @@ type Design = {
   expectedUpdatedAt?: string;
   personality?: string;
   referencePath?: string;
+  mainColor?: string;
 };
 export async function createBusinessPal(
   auth: { accessToken: string; workspaceId: string },
@@ -43,6 +44,9 @@ export async function createBusinessPal(
     const { generateStudioImage } = await import("./ai.server");
     const prompt =
       palAvatarPrompt(design.name, design.description, "full-body") +
+      (design.mainColor
+        ? `\nUse ${design.mainColor} as this character’s main clothing/accessory accent, preserving natural material and skin colors.`
+        : "") +
       (reference
         ? "\nThis is an edit of the supplied character. Preserve their identity and unchanged details; apply only the requested appearance changes. Show the full body with room around the character, no text or logo."
         : "\nShow a full-body fictional character with room around them, no text or logo.") +
@@ -81,8 +85,9 @@ export async function saveBusinessPal(client: StudioServerClient, wid: string, d
   if (file.error || !file.data || file.data.size > 5 * 1024 * 1024)
     throw new Error("Your Pal image is unavailable.");
   validateImageBytes(Buffer.from(await file.data.arrayBuffer()), file.data.type);
-  const result = await client.rpc("save_studio_business_pal", {
+  const result = await client.rpc("save_studio_business_pal_v2", {
     wid,
+    main_color: design.mainColor || null,
     expected_at: design.expectedUpdatedAt!,
     pal_name: design.name,
     direction: design.description,

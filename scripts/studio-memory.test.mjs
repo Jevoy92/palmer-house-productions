@@ -168,6 +168,10 @@ function fixture() {
         order() {
           return chain;
         },
+        or(value) {
+          call.search = value;
+          return chain;
+        },
         limit(value) {
           limit = value;
           return chain;

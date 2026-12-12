@@ -107,7 +107,12 @@ export async function handleMobileStudio(request: Request) {
   }
   let input;
   try {
-    input = validateMobileAction(MobileRequest.parse(JSON.parse(new TextDecoder().decode(bytes))));
+    const raw = JSON.parse(new TextDecoder().decode(bytes));
+    if (typeof raw?.action === "string" && raw.action.startsWith("quest")) {
+      const { handleStudioQuest } = await import("./studio-quest.server");
+      return await handleStudioQuest(raw, accessToken);
+    }
+    input = validateMobileAction(MobileRequest.parse(raw));
   } catch {
     return Response.json({ error: "Check your request and try again." }, { status: 400 });
   }

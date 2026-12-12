@@ -11,7 +11,7 @@ BEGIN
  SELECT id INTO b FROM auth.users WHERE id<>a ORDER BY created_at LIMIT 1;
  IF a IS NULL OR b IS NULL THEN RAISE EXCEPTION 'Test requires two existing accounts; no accounts were created.'; END IF;
  INSERT INTO public.workspaces(id,name,slug,created_by) VALUES(wid,'Quest transaction test','quest-test-'||wid,a),(other_wid,'Other quest transaction test','quest-test-'||other_wid,b);
- INSERT INTO public.workspace_members(workspace_id,user_id,role) VALUES(wid,a,'owner'),(other_wid,b,'owner');
+ INSERT INTO public.workspace_members(workspace_id,user_id,role) VALUES(wid,a,'owner'),(other_wid,b,'owner') ON CONFLICT DO NOTHING;
  IF has_table_privilege('authenticated','public.studio_quest_posts','SELECT') OR has_table_privilege('anon','public.studio_quest_posts','SELECT') THEN RAISE EXCEPTION 'Client table grants leaked'; END IF;
  IF has_function_privilege('authenticated','public.studio_quest_action(uuid,uuid,text,jsonb)','EXECUTE') OR has_function_privilege('anon','public.studio_quest_source(uuid,uuid,text)','EXECUTE') THEN RAISE EXCEPTION 'Client RPC grants leaked'; END IF;
  IF EXISTS(SELECT 1 FROM pg_class WHERE relname LIKE 'studio_quest_%' AND relkind='r' AND NOT relrowsecurity) THEN RAISE EXCEPTION 'RLS missing'; END IF;

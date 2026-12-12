@@ -130,7 +130,8 @@ test("saving sends artwork, editable name and personality to one atomic transact
     expectedUpdatedAt: "2026-12-11",
   });
   assert.equal(r.profileId, "test-profile");
-  assert.equal(f.rpcs[0].name, "save_studio_business_pal");
+  assert.equal(f.rpcs[0].name, "save_studio_business_pal_v2");
+  assert.equal(f.rpcs[0].args.main_color, null);
   assert.equal(f.rpcs[0].args.personality_text, "Direct and kind");
   assert.equal(f.prompts.length, 0);
 });
@@ -165,4 +166,11 @@ test("mobile contract bounds appearance and personality inputs", () => {
       }),
     ),
   );
+});
+
+test("chosen Pal color reaches the generator and invalid colors are rejected", async () => {
+ const f = fixture();
+ await f.createBusinessPal({workspaceId:wid},f.client,{name:"Pip",description:"A clay artist",mainColor:"#62C2AD"});
+ assert.match(f.prompts[0].p, /#62C2AD/);
+ assert.throws(() => MobileRequest.parse({version:1,workspaceId:wid,action:"businessPal",palDesign:{name:"Pip",description:"A clay artist",mainColor:"red;ignore"}}));
 });

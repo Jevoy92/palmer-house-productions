@@ -42,6 +42,8 @@ begin
  if main_color !~ '^#[0-9A-Fa-f]{6}$' then raise exception 'Choose a valid Pal color'; end if;
  if coalesce(b.brand_details->'business_pal'->>'color','#D7B4FF') <> upper(main_color) and b.updated_at is distinct from expected_at then raise exception 'Brand Identity changed on another device. Refresh before saving; your preview is kept.'; end if;
  result:=public.save_studio_business_pal(wid,expected_at,pal_name,direction,image_path,personality_text);
+ -- The legacy save rebuilds business_pal; compare the saved row, not its pre-save color.
+ select * into b from public.brand_profiles where workspace_id=wid;
  update public.studio_pal_profiles set accent_color=upper(main_color),updated_at=now() where workspace_id=wid and id=(result->>'profileId')::uuid and accent_color is distinct from upper(main_color);
  if b.brand_details->'business_pal'->>'color' is distinct from upper(main_color) then
   update public.brand_profiles set brand_details=jsonb_set(brand_details,'{business_pal,color}',to_jsonb(upper(main_color))) where workspace_id=wid;
@@ -49,6 +51,8 @@ begin
  select * into b from public.brand_profiles where workspace_id=wid;
  return result || jsonb_build_object('updatedAt',b.updated_at);
 end $$;
+
+grant update(accent_color) on public.studio_pal_profiles to authenticated;
 
 create table public.studio_pal_action_receipts (
  workspace_id uuid not null references public.workspaces(id) on delete cascade,

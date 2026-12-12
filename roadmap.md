@@ -1,6 +1,7 @@
 # Roadmap
 
 ## In progress
+- [x] Correct v2 same-color Pal edits, narrow color grants, and run rollback-only regressions; nothing published.
 - [x] Apply daily Pal story editions and verify rollback-only isolation and unchanged Studio Quest schema; Jevoy handles publishing.
 - [x] Apply the Pal conversation hub migration and verify isolated rollback-only database tests; publishing awaits Jevoy’s review.
 - [x] OpenAI Ads pixel on every page (debug on; switch off once Ads Manager sees visits)

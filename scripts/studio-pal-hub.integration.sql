@@ -11,6 +11,14 @@ DECLARE
  initial_at timestamptz; saved_at timestamptz; profile_id uuid; artwork text;
  before_profile jsonb; before_brand jsonb; rejected boolean; error_text text;
 BEGIN
+ IF has_table_privilege('authenticated','public.studio_pal_profiles','UPDATE') OR
+ NOT has_column_privilege('authenticated','public.studio_pal_profiles','accent_color','UPDATE') OR
+ has_column_privilege('authenticated','public.studio_pal_profiles','id','UPDATE') OR
+ has_column_privilege('authenticated','public.studio_pal_profiles','workspace_id','UPDATE') OR
+ has_column_privilege('authenticated','public.studio_pal_profiles','created_by','UPDATE') OR
+ has_column_privilege('authenticated','public.studio_pal_profiles','created_at','UPDATE')
+ THEN RAISE EXCEPTION 'Pal color grant is broader than required'; END IF;
+ RAISE NOTICE 'PASS color grant is column-only; identity and ownership columns cannot be updated';
  SELECT id INTO a FROM auth.users ORDER BY created_at LIMIT 1;
  SELECT id INTO b FROM auth.users WHERE id<>a ORDER BY created_at LIMIT 1;
  IF a IS NULL OR b IS NULL THEN RAISE EXCEPTION 'Two existing caller accounts required'; END IF;
@@ -65,6 +73,52 @@ BEGIN
  repeated:=public.save_studio_business_pal_v2(wid,saved_at,'Fixture Pal','A full-body clay artist',artwork,'Curious and practical',null);
  IF repeated IS DISTINCT FROM saved THEN RAISE EXCEPTION 'NULL color did not preserve selection'; END IF;
  RAISE NOTICE 'PASS omitted color preserves existing selection';
+ saved:=public.save_studio_business_pal_v2(wid,saved_at,'Renamed Fixture Pal','A full-body clay artist',artwork,'Calm and inventive','#62c2ad');
+ saved_at:=(saved->>'updatedAt')::timestamptz;
+ IF (saved->>'profileId')::uuid IS DISTINCT FROM profile_id OR
+ (SELECT name FROM public.studio_pal_profiles WHERE id=profile_id)<>'Renamed Fixture Pal' OR
+ (SELECT personality FROM public.studio_pal_profiles WHERE id=profile_id)<>'Calm and inventive' OR
+ (SELECT accent_color FROM public.studio_pal_profiles WHERE id=profile_id) IS DISTINCT FROM '#62C2AD' OR
+ (SELECT brand_details->'business_pal'->>'color' FROM public.brand_profiles WHERE workspace_id=wid) IS DISTINCT FROM '#62C2AD' OR
+ (SELECT brand_details->'business_pal_history'->-1->>'color' FROM public.brand_profiles WHERE workspace_id=wid) IS DISTINCT FROM '#62C2AD'
+ THEN RAISE EXCEPTION 'Same-color name/personality edit lost color or history'; END IF;
+ RAISE NOTICE 'PASS name/personality edit preserves same profile, chosen color in both rows, and prior history color';
+ SELECT to_jsonb(p) INTO before_profile FROM public.studio_pal_profiles p WHERE id=profile_id;
+ SELECT to_jsonb(p) INTO before_brand FROM public.brand_profiles p WHERE workspace_id=wid;
+ repeated:=public.save_studio_business_pal_v2(wid,saved_at-interval '1 day','Renamed Fixture Pal','A full-body clay artist',artwork,'Calm and inventive','#62c2ad');
+ IF repeated IS DISTINCT FROM saved OR
+ (SELECT to_jsonb(p) FROM public.studio_pal_profiles p WHERE id=profile_id) IS DISTINCT FROM before_profile OR
+ (SELECT to_jsonb(p) FROM public.brand_profiles p WHERE workspace_id=wid) IS DISTINCT FROM before_brand OR
+ (SELECT count(*) FROM public.studio_pal_profiles WHERE workspace_id=wid)<>1
+ THEN RAISE EXCEPTION 'Same-color edited payload retry changed records'; END IF;
+ RAISE NOTICE 'PASS identical edited payload retry returns same response without record changes';
+ rejected:=false;
+ BEGIN
+  PERFORM public.save_studio_business_pal_v2(wid,saved_at-interval '1 day','Stale Name Fixture','A full-body clay artist',artwork,'Stale personality','#62c2ad');
+ EXCEPTION WHEN raise_exception THEN
+  GET STACKED DIAGNOSTICS error_text=MESSAGE_TEXT;
+  IF error_text NOT LIKE 'Brand Identity changed%' THEN RAISE; END IF;
+  rejected:=true;
+ END;
+ IF NOT rejected OR
+ (SELECT to_jsonb(p) FROM public.studio_pal_profiles p WHERE id=profile_id) IS DISTINCT FROM before_profile OR
+ (SELECT to_jsonb(p) FROM public.brand_profiles p WHERE workspace_id=wid) IS DISTINCT FROM before_brand
+ THEN RAISE EXCEPTION 'Stale same-color details edit was not rejected atomically'; END IF;
+ RAISE NOTICE 'PASS stale same-color name/personality edit rejects without changes';
+ saved:=public.save_studio_business_pal_v2(wid,saved_at,'Null Color Fixture Pal','A full-body clay artist',artwork,'Calm and observant',null);
+ saved_at:=(saved->>'updatedAt')::timestamptz;
+ IF (saved->>'profileId')::uuid IS DISTINCT FROM profile_id OR
+ (SELECT accent_color FROM public.studio_pal_profiles WHERE id=profile_id) IS DISTINCT FROM '#62C2AD' OR
+ (SELECT brand_details->'business_pal'->>'color' FROM public.brand_profiles WHERE workspace_id=wid) IS DISTINCT FROM '#62C2AD'
+ THEN RAISE EXCEPTION 'NULL color edit lost existing selection'; END IF;
+ SELECT to_jsonb(p) INTO before_profile FROM public.studio_pal_profiles p WHERE id=profile_id;
+ SELECT to_jsonb(p) INTO before_brand FROM public.brand_profiles p WHERE workspace_id=wid;
+ repeated:=public.save_studio_business_pal_v2(wid,saved_at-interval '1 day','Null Color Fixture Pal','A full-body clay artist',artwork,'Calm and observant',null);
+ IF repeated IS DISTINCT FROM saved OR
+ (SELECT to_jsonb(p) FROM public.studio_pal_profiles p WHERE id=profile_id) IS DISTINCT FROM before_profile OR
+ (SELECT to_jsonb(p) FROM public.brand_profiles p WHERE workspace_id=wid) IS DISTINCT FROM before_brand
+ THEN RAISE EXCEPTION 'NULL color edited payload retry changed records'; END IF;
+ RAISE NOTICE 'PASS omitted/NULL color preserves choice during name/personality edit and retry';
  custom_thread:=public.ensure_studio_pal_conversation(wid,'kiana',profile_id);
  retry:=public.ensure_studio_pal_conversation(wid,'kiana',profile_id);
  IF retry.id IS DISTINCT FROM custom_thread.id OR custom_thread.id=canonical.id

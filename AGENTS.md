@@ -14,3 +14,4 @@
 - Customer-email retries keep the email processor awake with one content-free internal marker in the transactional queue, settled before any send logic; never use it for anything else — it avoids reading vault secrets or adding a permanent cron.
 - Studio database types derive from generated types with only the Pal-save color argument widened to nullable; PostgreSQL uses NULL to preserve the saved color, which generated RPC types cannot express.
 - Daily Pal editions are pinned by the inspiration insert trigger and accessed through service-role-only inspiration RPCs; this keeps each UTC day's first story stable without exposing edition rows to clients.
+- Pal v2 saves retain the initial conflict check but re-read Brand Identity after the legacy save before restoring color; grant only accent_color UPDATE in addition to existing editable profile columns to protect identity fields.

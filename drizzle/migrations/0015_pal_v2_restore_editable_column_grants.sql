@@ -1,0 +1,1 @@
+GRANT UPDATE(name,base_pal,personality,avatar_path,updated_at) ON public.studio_pal_profiles TO authenticated;

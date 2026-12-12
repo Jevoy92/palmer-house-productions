@@ -29,6 +29,8 @@ export const MobileRequest = z.object({
       description: z.string().trim().min(8).max(1200),
       path: z.string().max(600).optional(),
       expectedUpdatedAt: z.string().max(80).optional(),
+      referencePath: z.string().max(600).optional(),
+      personality: z.string().trim().min(3).max(1600).optional(),
     })
     .optional(),
   conversationId: z.string().uuid().optional(),

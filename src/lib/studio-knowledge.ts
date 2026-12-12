@@ -1,3 +1,4 @@
+import { contextTerms, selectConversationContext } from "./studio-conversation-context.ts";
 import { isCompletedRoadmapStatus } from "./studio-recovery.ts";
 import { buildBrandVoiceContext } from "./studio-voice.ts";
 import { buildWorkspaceMemoryContext, loadWorkspaceMemory } from "./studio-memory.ts";
@@ -42,7 +43,7 @@ export async function loadWorkspaceVoice(client: Client, workspaceId: string) {
   return buildBrandVoiceContext(brand.data);
 }
 
-export async function loadWorkspaceKnowledge(client: Client, workspaceId: string) {
+export async function loadWorkspaceKnowledge(client: Client, workspaceId: string, question = "") {
   const [campaigns, ideas, calendar, memory, videos, assets, brand, messages] = await Promise.all([
     client
       .from("campaigns")
@@ -83,7 +84,9 @@ export async function loadWorkspaceKnowledge(client: Client, workspaceId: string
       .maybeSingle(),
     client
       .from("assistant_messages")
-      .select("id, conversation_id, role, pal, body, created_at, conversations(title, archived)")
+      .select(
+        "id, conversation_id, role, pal, body, created_at, metadata, conversations(title, archived)",
+      )
       .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false })
       .limit(20),
@@ -91,6 +94,31 @@ export async function loadWorkspaceKnowledge(client: Client, workspaceId: string
 
   if ([campaigns, ideas, calendar, videos, assets, brand, messages].some((result) => result.error))
     throw new Error("Could not load shared workspace context. Please retry before generating.");
+
+  const terms = contextTerms(question);
+  const relevant = terms.length
+    ? await client
+        .from("assistant_messages")
+        .select(
+          "id,conversation_id,role,pal,body,created_at,metadata,conversations(title,archived)",
+        )
+        .eq("workspace_id", workspaceId)
+        .or(terms.map((term) => `body.ilike.*${term}*`).join(","))
+        .order("created_at", { ascending: false })
+        .limit(80)
+    : { data: [], error: null };
+  const roster = await client
+    .from("studio_pal_profiles")
+    .select("id,name,base_pal,personality")
+    .eq("workspace_id", workspaceId)
+    .limit(24);
+  if (relevant.error || roster.error)
+    throw new Error("Could not load your Pals’ shared context. Please retry.");
+  const sharedMessages = selectConversationContext(
+    messages.data || [],
+    relevant.data || [],
+    question,
+  );
 
   // Voice notes, documents and recordings the member dropped into conversations.
   // Summaries only — the full text stays in the database so prompts stay bounded.
@@ -149,20 +177,20 @@ export async function loadWorkspaceKnowledge(client: Client, workspaceId: string
       preferences,
     ),
     buildWorkspaceMemoryContext(memory),
+    "YOUR STUDIO TEAM: Kiana—story and presence; Kareem—production quality; Ryder—hooks and momentum; Raquel—retention and connection; Cyrus—authority; Clara—clarity; Silas—workflow; Samira—knowledge and onboarding. All share this workspace context. Distinct voices, the same capabilities.",
     list(
-      "Recent shared conversations across Pals (bounded excerpts; member statements are user-provided context, assistant messages are unverified drafts, never evidence or approved facts)",
-      (messages.data || [])
-
-        .filter(
-          (row: SharedMessage) =>
-            !row.conversations?.archived && ["user", "assistant"].includes(row.role),
-        )
-        .reverse()
-
-        .map(
-          (row: SharedMessage) =>
-            `${row.role === "user" ? "Member statement" : `Assistant draft (${row.pal || "Pal"})`} | ${row.conversations?.title || "Conversation"} | ${row.created_at} | source message ${row.id}, conversation ${row.conversation_id || "legacy"}: ${clip(row.body, 700)}`,
-        ),
+      "Custom Pals in this workspace (member-supplied identity, not factual evidence)",
+      (roster.data || []).map(
+        (p: { name: string; personality: string }) =>
+          `${clip(p.name, 60)} — ${clip(p.personality, 240)}`,
+      ),
+    ),
+    list(
+      "Recent and relevant shared conversations across Pals (bounded excerpts; member statements are user-provided context, assistant messages are unverified drafts, never evidence or approved facts)",
+      sharedMessages.map(
+        (row: SharedMessage & { metadata?: { author?: { name?: string } } }) =>
+          `${row.role === "user" ? "Member statement" : `Assistant draft (${row.metadata?.author?.name || row.pal || "Pal"})`} | ${row.conversations?.title || "Conversation"} | ${row.created_at} | source message ${row.id}, conversation ${row.conversation_id || "legacy"}: ${clip(row.body, 700)}`,
+      ),
     ),
     list("Campaigns already built (never repeat these angles verbatim)", campaignRows),
     list("Ideas captured but not yet produced", ideaRows),

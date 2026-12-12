@@ -9,9 +9,10 @@ import * as errors from "../src/lib/studio-error-message.ts";
 const workspace = "11111111-1111-4111-8111-111111111111",
   conversation = "22222222-2222-4222-8222-222222222222",
   requestId = "33333333-3333-4333-8333-333333333333";
-function fixture({ fail = false, pending = false } = {}) {
+function fixture({ fail = false, pending = false, profileID = null } = {}) {
   const operations = new Map();
   let calls = 0;
+  let lastInput;
   const builder = (result, mutate) => {
     const value = {
       then(resolve) {
@@ -25,7 +26,13 @@ function fixture({ fail = false, pending = false } = {}) {
   };
   const client = {
     from(table) {
-      return builder({ error: null, data: table === "conversations" ? { id: conversation } : [] });
+      return builder({
+        error: null,
+        data:
+          table === "conversations"
+            ? { id: conversation, pal: "ryder", pal_profile_id: profileID }
+            : [],
+      });
     },
   };
   const admin = {
@@ -63,7 +70,8 @@ function fixture({ fail = false, pending = false } = {}) {
       StudioCreditReconciliationError: class extends Error {},
     },
     "./studio-server": {
-      async askStudioPal() {
+      async askStudioPal({ data }) {
+        lastInput = data;
         calls++;
         if (fail) throw new Error("Membership is inactive");
         return { response: { reply: "A useful next step" } };
@@ -109,7 +117,12 @@ function fixture({ fail = false, pending = false } = {}) {
       headers: token ? { authorization: "Bearer synthetic-test-token-not-a-credential" } : {},
       body: JSON.stringify({ ...input, ...patch }),
     });
-  return { handle: module.exports.handleMobileStudio, request, calls: () => calls };
+  return {
+    handle: module.exports.handleMobileStudio,
+    request,
+    calls: () => calls,
+    lastInput: () => lastInput,
+  };
 }
 test("mobile service rejects missing auth and cross-workspace access before AI", async () => {
   const f = fixture();
@@ -142,4 +155,22 @@ test("oversized bodies are rejected before authorization or generation", async (
   const f = fixture();
   assert.equal((await f.handle(f.request({ question: "x".repeat(25000) }))).status, 413);
   assert.equal(f.calls(), 0);
+});
+
+test("mobile reply uses the saved custom identity, not client impersonation", async () => {
+  const profileID = "66666666-6666-4666-8666-666666666666";
+  const f = fixture({ profileID });
+  assert.equal(
+    (
+      await f.handle(
+        f.request({ palProfileId: "77777777-7777-4777-8777-777777777777", pal: "kareem" }),
+      )
+    ).status,
+    200,
+  );
+  assert.equal(f.lastInput().palProfileId, profileID);
+  assert.equal(f.lastInput().pal, "ryder");
+  const standard = fixture();
+  await standard.handle(standard.request({ palProfileId: profileID }));
+  assert.equal(standard.lastInput().palProfileId, undefined);
 });

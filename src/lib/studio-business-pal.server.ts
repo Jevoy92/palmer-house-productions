@@ -3,8 +3,14 @@ import { withStudioCredits } from "./studio-credit-runtime.server";
 import { validateImageBytes } from "./studio-artifact.server";
 import { assertWorkspaceStoragePath } from "./studio-recovery";
 import { palAvatarPrompt } from "./studio-image-brief";
-import type { Json } from "./supabase/database.types";
-type Design = { name: string; description: string; path?: string; expectedUpdatedAt?: string };
+type Design = {
+  name: string;
+  description: string;
+  path?: string;
+  expectedUpdatedAt?: string;
+  personality?: string;
+  referencePath?: string;
+};
 export async function createBusinessPal(
   auth: { accessToken: string; workspaceId: string },
   client: StudioServerClient,
@@ -19,8 +25,11 @@ export async function createBusinessPal(
   const details = (profile.data.brand_details as Record<string, unknown>) || {};
   const previous = details.business_pal as { path?: string; description?: string } | undefined;
   let reference: string | undefined;
-  if (previous?.path) {
-    const path = assertWorkspaceStoragePath(auth.workspaceId, previous.path);
+  if (design.referencePath || previous?.path) {
+    const path = assertWorkspaceStoragePath(
+      auth.workspaceId,
+      design.referencePath || previous!.path!,
+    );
     if (!path.startsWith(auth.workspaceId + "/pals/"))
       throw new Error("Your Pal reference is unavailable.");
     const result = await client.storage.from("campaign-assets").download(path);
@@ -34,6 +43,9 @@ export async function createBusinessPal(
     const { generateStudioImage } = await import("./ai.server");
     const prompt =
       palAvatarPrompt(design.name, design.description) +
+      (reference
+        ? "\nThis is an edit of the supplied character. Preserve their identity and unchanged details; apply only the requested appearance changes. Show the full body with room around the character, no text or logo."
+        : "\nShow a full-body fictional character with room around them, no text or logo.") +
       `\nBusiness context (visual inspiration only): ${JSON.stringify({
         name: profile.data.business_name,
         description: profile.data.description,
@@ -69,38 +81,18 @@ export async function saveBusinessPal(client: StudioServerClient, wid: string, d
   if (file.error || !file.data || file.data.size > 5 * 1024 * 1024)
     throw new Error("Your Pal image is unavailable.");
   validateImageBytes(Buffer.from(await file.data.arrayBuffer()), file.data.type);
-  const profile = await client
-    .from("brand_profiles")
-    .select("brand_details,updated_at")
-    .eq("workspace_id", wid)
-    .single();
-  if (profile.error || profile.data.updated_at !== design.expectedUpdatedAt)
+  const result = await client.rpc("save_studio_business_pal", {
+    wid,
+    expected_at: design.expectedUpdatedAt!,
+    pal_name: design.name,
+    direction: design.description,
+    image_path: path,
+    personality_text:
+      design.personality || "Warm, curious and practical. Help turn ideas into useful content.",
+  });
+  if (result.error || !result.data)
     throw new Error(
-      "Brand Identity changed on another device. Reopen the latest version before choosing this Pal.",
+      result.error?.message || "Your Pal could not save. Your preview is kept; try again.",
     );
-  const details = (profile.data.brand_details as Record<string, Json>) || {};
-  const saved = await client
-    .from("brand_profiles")
-    .update({
-      brand_details: {
-        ...details,
-        business_pal_history: [
-          ...(Array.isArray(details.business_pal_history) ? details.business_pal_history : []),
-          ...(details.business_pal ? [details.business_pal] : []),
-        ].slice(-12),
-        business_pal: {
-          name: design.name,
-          description: design.description,
-          path,
-          chosen_at: new Date().toISOString(),
-        },
-      },
-    })
-    .eq("workspace_id", wid)
-    .eq("updated_at", design.expectedUpdatedAt)
-    .select("updated_at")
-    .maybeSingle();
-  if (saved.error || !saved.data)
-    throw new Error("Your Brand Identity changed. Refresh before saving.");
-  return { status: "saved", updatedAt: saved.data.updated_at };
+  return result.data;
 }

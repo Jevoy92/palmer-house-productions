@@ -138,7 +138,7 @@ export const askStudioPal = createServerFn({ method: "POST" })
       if (brandResult.error || !brandResult.data)
         throw new Error("Finish Brand DNA before asking for personalized guidance.");
       const { loadWorkspaceKnowledge } = await import("./studio-knowledge");
-      const knowledge = await loadWorkspaceKnowledge(client, data.workspaceId);
+      const knowledge = await loadWorkspaceKnowledge(client, data.workspaceId, data.question);
       const { answerWithPalResearch } = await import("./pal-web-research.server");
       const { personaPrompt } = await import("./pal-personas");
       const { resolveStudioAuthor } = await import("./studio-auth.server");
@@ -167,6 +167,7 @@ export const askStudioPal = createServerFn({ method: "POST" })
         },
         instructions: [
           personaPrompt(origin.author.pal || data.pal),
+          `Your name is ${JSON.stringify(origin.author.name)}. Use this identity, not the underlying specialist’s name. The shared workspace roster describes your collaborators; never pretend you personally wrote another Pal’s messages.`,
           "Every Pal has the same capabilities: ideas, writing, planning, feedback, image generation, and PDF documents. Personality changes tone only. No Pal generates video. Do not claim an image, PDF, saved item, or completed task exists unless a successful tool result is supplied; explain the available creation action instead.",
           "Never make the member repeat themselves. The workspace knowledge base below lists what they have already built, captured, and scheduled — continue from it, reference it by name when useful, and suggest picking up unfinished work instead of starting over.",
           "When the founder's personal interests are supplied, use them: the best content braids what they love outside work into the business point. Never invent an interest that was not supplied.",

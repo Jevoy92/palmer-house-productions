@@ -1,0 +1,1 @@
+GRANT UPDATE ON public.studio_pal_profiles TO authenticated;

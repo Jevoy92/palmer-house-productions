@@ -1,4 +1,3 @@
-begin;
 alter table public.studio_pal_profiles add column if not exists accent_color text not null default '#D7B4FF' check (accent_color ~ '^#[0-9A-Fa-f]{6}$');
 
 create or replace function public.ensure_studio_pal_conversation(wid uuid, base_pal text, profile_id uuid default null)
@@ -53,14 +52,16 @@ end $$;
 
 create table public.studio_pal_action_receipts (
  workspace_id uuid not null references public.workspaces(id) on delete cascade,
- actor_id uuid not null references auth.users(id), request_id uuid not null,
+ actor_id uuid not null, request_id uuid not null,
  kind text not null check(kind in ('campaign','calendar','memory')), payload jsonb not null, result jsonb not null,
  created_at timestamptz not null default now(), primary key(workspace_id,actor_id,request_id)
 );
-alter table public.studio_pal_action_receipts enable row level security;
-create policy pal_action_own on public.studio_pal_action_receipts for select to authenticated using(actor_id=auth.uid() and private.is_workspace_member(workspace_id));
-create policy pal_action_insert on public.studio_pal_action_receipts for insert to authenticated with check(actor_id=auth.uid() and private.is_workspace_member(workspace_id));
+create index studio_pal_action_receipts_actor_idx on public.studio_pal_action_receipts(actor_id);
 grant select,insert on public.studio_pal_action_receipts to authenticated;
+grant all on public.studio_pal_action_receipts to service_role;
+alter table public.studio_pal_action_receipts enable row level security;
+create policy pal_action_own on public.studio_pal_action_receipts for select to authenticated using(actor_id=(select auth.uid()) and private.is_workspace_member(workspace_id));
+create policy pal_action_insert on public.studio_pal_action_receipts for insert to authenticated with check(actor_id=(select auth.uid()) and private.is_workspace_member(workspace_id));
 
 create or replace function public.apply_studio_pal_action(wid uuid, thread_id uuid, request_id uuid, action_kind text, proposal jsonb)
 returns jsonb language plpgsql security invoker set search_path=public,pg_temp as $$
@@ -92,4 +93,3 @@ begin
 end $$;
 revoke all on function public.ensure_studio_pal_conversation(uuid,text,uuid), public.studio_pal_history(uuid,uuid,integer,integer), public.save_studio_business_pal_v2(uuid,timestamptz,text,text,text,text,text), public.apply_studio_pal_action(uuid,uuid,uuid,text,jsonb) from public,anon;
 grant execute on function public.ensure_studio_pal_conversation(uuid,text,uuid), public.studio_pal_history(uuid,uuid,integer,integer), public.save_studio_business_pal_v2(uuid,timestamptz,text,text,text,text,text), public.apply_studio_pal_action(uuid,uuid,uuid,text,jsonb) to authenticated;
-commit;

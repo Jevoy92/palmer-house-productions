@@ -2337,8 +2337,48 @@ export type Database = {
           },
         ]
       }
+      studio_pal_action_receipts: {
+        Row: {
+          actor_id: string
+          created_at: string
+          kind: string
+          payload: NonNullable<Json>
+          request_id: string
+          result: NonNullable<Json>
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          kind: string
+          payload: NonNullable<Json>
+          request_id: string
+          result: NonNullable<Json>
+          workspace_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          kind?: string
+          payload?: NonNullable<Json>
+          request_id?: string
+          result?: NonNullable<Json>
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_pal_action_receipts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       studio_pal_profiles: {
         Row: {
+          accent_color: string
           avatar_path: string | null
           base_pal: string
           created_at: string
@@ -2351,6 +2391,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          accent_color?: string
           avatar_path?: string | null
           base_pal: string
           created_at?: string
@@ -2362,6 +2403,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          accent_color?: string
           avatar_path?: string | null
           base_pal?: string
           created_at?: string
@@ -3567,6 +3609,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      apply_studio_pal_action: {
+        Args: {
+          action_kind: string
+          proposal: Json
+          request_id: string
+          thread_id: string
+          wid: string
+        }
+        Returns: Json
+      }
       arm_customer_email_retry_wake: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -3692,6 +3744,29 @@ export type Database = {
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
         Returns: number
+      }
+      ensure_studio_pal_conversation: {
+        Args: { base_pal: string; profile_id?: string; wid: string }
+        Returns: {
+          archived: boolean
+          created_at: string
+          created_by: string | null
+          id: string
+          is_legacy: boolean
+          last_message_at: string
+          message_count: number
+          pal: string
+          pal_profile_id: string | null
+          title: string
+          updated_at: string
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "conversations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       fail_studio_voice: {
         Args: {
@@ -3875,6 +3950,18 @@ export type Database = {
         }
         Returns: Json
       }
+      save_studio_business_pal_v2: {
+        Args: {
+          direction: string
+          expected_at: string
+          image_path: string
+          main_color: string
+          pal_name: string
+          personality_text: string
+          wid: string
+        }
+        Returns: Json
+      }
       save_workspace_memory: {
         Args: {
           expected_revision: number
@@ -3900,6 +3987,31 @@ export type Database = {
       studio_inspiration_action: {
         Args: { action: string; actor: string; payload?: Json; wid: string }
         Returns: Json
+      }
+      studio_pal_history: {
+        Args: {
+          page_offset?: number
+          page_size?: number
+          thread_id: string
+          wid: string
+        }
+        Returns: {
+          body: string
+          conversation_id: string | null
+          created_at: string
+          id: string
+          metadata: NonNullable<Json>
+          pal: string
+          role: string
+          user_id: string | null
+          workspace_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "assistant_messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       studio_quest_action: {
         Args: { actor: string; operation: string; payload: Json; wid: string }

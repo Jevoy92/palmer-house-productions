@@ -2372,6 +2372,204 @@ export type Database = {
           },
         ]
       }
+      studio_quest_blocks: {
+        Row: {
+          blocked_user_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_user_id: string
+          user_id: string
+        }
+        Update: {
+          blocked_user_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      studio_quest_challenges: {
+        Row: {
+          detail: string
+          ends_at: string
+          id: string
+          mission_ids: string[]
+          starts_at: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          detail: string
+          ends_at: string
+          id: string
+          mission_ids: string[]
+          starts_at: string
+          title: string
+        }
+        Update: {
+          detail?: string
+          ends_at?: string
+          id?: string
+          mission_ids?: string[]
+          starts_at?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      studio_quest_members: {
+        Row: {
+          active: boolean
+          challenge_id: string
+          joined_at: string
+          user_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          challenge_id: string
+          joined_at?: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          active?: boolean
+          challenge_id?: string
+          joined_at?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_quest_members_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: false
+            referencedRelation: "studio_quest_challenges"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "studio_quest_members_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_quest_posts: {
+        Row: {
+          caption: string
+          created_at: string
+          full_video_url: string | null
+          id: string
+          media_path: string
+          mission_id: string
+          removed_at: string | null
+          seconds: number
+          take_id: string
+          user_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          caption: string
+          created_at?: string
+          full_video_url?: string | null
+          id?: string
+          media_path: string
+          mission_id: string
+          removed_at?: string | null
+          seconds: number
+          take_id: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          caption?: string
+          created_at?: string
+          full_video_url?: string | null
+          id?: string
+          media_path?: string
+          mission_id?: string
+          removed_at?: string | null
+          seconds?: number
+          take_id?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_quest_posts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_quest_reactions: {
+        Row: {
+          liked: boolean
+          post_id: string
+          saved: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          liked?: boolean
+          post_id: string
+          saved?: boolean
+          user_id: string
+        }
+        Update: {
+          liked?: boolean
+          post_id?: string
+          saved?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_quest_reactions_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "studio_quest_posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_quest_reports: {
+        Row: {
+          created_at: string
+          post_id: string
+          reason: string
+          resolved_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          post_id: string
+          reason: string
+          resolved_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          post_id?: string
+          reason?: string
+          resolved_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_quest_reports_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "studio_quest_posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       studio_shared_research: {
         Row: {
           attempted_at: string
@@ -3680,6 +3878,14 @@ export type Database = {
       }
       studio_inspiration_action: {
         Args: { action: string; actor: string; payload?: Json; wid: string }
+        Returns: Json
+      }
+      studio_quest_action: {
+        Args: { actor: string; operation: string; payload: Json; wid: string }
+        Returns: Json
+      }
+      studio_quest_source: {
+        Args: { actor: string; source_path: string; wid: string }
         Returns: Json
       }
       sync_studio_subscription: {

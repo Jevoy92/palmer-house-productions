@@ -2424,6 +2424,43 @@ export type Database = {
           },
         ]
       }
+      studio_pal_story_editions: {
+        Row: {
+          day: string
+          idea_id: string
+          pal: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          idea_id: string
+          pal: string
+          workspace_id: string
+        }
+        Update: {
+          day?: string
+          idea_id?: string
+          pal?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_pal_story_editions_idea_id_fkey"
+            columns: ["idea_id"]
+            isOneToOne: false
+            referencedRelation: "studio_inspirations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "studio_pal_story_editions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       studio_quest_blocks: {
         Row: {
           blocked_user_id: string
@@ -3985,6 +4022,10 @@ export type Database = {
         Returns: Json
       }
       studio_inspiration_action: {
+        Args: { action: string; actor: string; payload?: Json; wid: string }
+        Returns: Json
+      }
+      studio_inspiration_before_stories: {
         Args: { action: string; actor: string; payload?: Json; wid: string }
         Returns: Json
       }

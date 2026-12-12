@@ -13,3 +13,4 @@
 - Booking CTAs link to Google appointment pages in `src/lib/booking-links.ts`; clicking never marks a call scheduled, and paid-only CTAs gate on `isActivePaidMember`.
 - Customer-email retries keep the email processor awake with one content-free internal marker in the transactional queue, settled before any send logic; never use it for anything else — it avoids reading vault secrets or adding a permanent cron.
 - Studio database types derive from generated types with only the Pal-save color argument widened to nullable; PostgreSQL uses NULL to preserve the saved color, which generated RPC types cannot express.
+- Daily Pal editions are pinned by the inspiration insert trigger and accessed through service-role-only inspiration RPCs; this keeps each UTC day's first story stable without exposing edition rows to clients.

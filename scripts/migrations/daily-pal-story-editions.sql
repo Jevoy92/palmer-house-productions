@@ -6,6 +6,8 @@ create table public.studio_pal_story_editions (
   idea_id uuid not null references public.studio_inspirations on delete cascade,
   primary key(workspace_id,day,pal)
 );
+grant all on public.studio_pal_story_editions to service_role;
+create index studio_pal_story_editions_idea_idx on public.studio_pal_story_editions(idea_id);
 alter table public.studio_pal_story_editions enable row level security;
 revoke all on public.studio_pal_story_editions from public,anon,authenticated;
 

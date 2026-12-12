@@ -626,6 +626,7 @@ export type Database = {
           last_message_at: string
           message_count: number
           pal: string
+          pal_profile_id: string | null
           title: string
           updated_at: string
           workspace_id: string
@@ -640,6 +641,7 @@ export type Database = {
           last_message_at?: string
           message_count?: number
           pal?: string
+          pal_profile_id?: string | null
           title?: string
           updated_at?: string
           workspace_id: string
@@ -653,11 +655,19 @@ export type Database = {
           last_message_at?: string
           message_count?: number
           pal?: string
+          pal_profile_id?: string | null
           title?: string
           updated_at?: string
           workspace_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "conversations_pal_profile_workspace_fk"
+            columns: ["workspace_id", "pal_profile_id"]
+            isOneToOne: false
+            referencedRelation: "studio_pal_profiles"
+            referencedColumns: ["workspace_id", "id"]
+          },
           {
             foreignKeyName: "conversations_workspace_id_fkey"
             columns: ["workspace_id"]
@@ -3853,6 +3863,17 @@ export type Database = {
           refunded_cents: number
         }
         Returns: boolean
+      }
+      save_studio_business_pal: {
+        Args: {
+          direction: string
+          expected_at: string
+          image_path: string
+          pal_name: string
+          personality_text: string
+          wid: string
+        }
+        Returns: Json
       }
       save_workspace_memory: {
         Args: {

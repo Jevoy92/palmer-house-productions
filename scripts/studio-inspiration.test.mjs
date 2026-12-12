@@ -49,3 +49,44 @@ test("incomplete ideas cannot be labeled ready", () => {
     false,
   );
 });
+
+test("daily pitches keep three distinct visual beats and rotate all eight editorial formats", async () => {
+  const { PalStory, pitchDirection } = await import("../src/lib/pal-story.ts");
+  const shape = {
+    ink: "accent",
+    points: [
+      { x: 12, y: 20 },
+      { x: 30, y: 25 },
+      { x: 20, y: 60 },
+    ],
+  };
+  const beat = { line: "Watch this detail.", alt: "A folded paper edge", shapes: [shape, shape] };
+  assert.ok(PalStory.safeParse({ beats: [beat, beat, beat] }).success);
+  assert.equal(PalStory.safeParse({ beats: [beat] }).success, false);
+  assert.equal(PalStory.safeParse({ beats: [beat, beat, { ...beat, shapes: [] }] }).success, false);
+  assert.equal(
+    new Set(inspirationPals.flatMap((p) => [1, 2, 3].map((n) => pitchDirection(p, n)))).size,
+    24,
+  );
+  assert.ok(
+    InspirationRequest.safeParse({
+      action: "prepare",
+      workspaceId: wid,
+      today: "2026-12-12",
+      daily: true,
+    }).success,
+  );
+});
+
+test("pitch rejects recycled art, repeated beats and pasted campaign copy", async () => {
+  const { verifyPitch } = await import("../src/lib/pal-story.ts");
+  const beats = ["What's missing?", "Watch the shadow.", "Move the key light."].map((line, i) => ({
+    line,
+    shapes: [{ points: [{ x: i, y: 3 }] }],
+  }));
+  assert.doesNotThrow(() => verifyPitch({ beats }, ["A lighting campaign"]));
+  assert.throws(() => verifyPitch({ beats }, ["MOVE THE KEY LIGHT!"]));
+  assert.throws(() =>
+    verifyPitch({ beats: [beats[0], beats[1], { ...beats[2], shapes: beats[1].shapes }] }, []),
+  );
+});

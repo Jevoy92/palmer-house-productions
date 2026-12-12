@@ -1,3 +1,4 @@
+import { PalStory } from "./pal-story.ts";
 import { z } from "zod";
 export const inspirationPals = [
   "kiana",
@@ -24,6 +25,7 @@ export const InspirationBrief = z.object({
   shots: z.array(z.string().min(5).max(260)).length(3),
   followups: z.array(z.string().min(5).max(180)).length(2),
   visual: z.string().min(30).max(1400),
+  story: PalStory.optional(),
   research: z
     .object({
       status: z.enum(["used", "disabled", "unavailable", "not_needed"]),
@@ -54,6 +56,7 @@ export type Inspiration = {
 };
 export type InspirationSnapshot = {
   ideas: Inspiration[];
+  daily?: Inspiration[];
   slots: {
     pal: string;
     current_id: string | null;
@@ -79,7 +82,12 @@ export function suggestedDate(anchor: string, pal: string) {
 }
 export const InspirationRequest = z.discriminatedUnion("action", [
   z.object({ action: z.literal("snapshot"), workspaceId: z.string().uuid() }),
-  z.object({ action: z.literal("prepare"), workspaceId: z.string().uuid(), today: z.iso.date() }),
+  z.object({
+    action: z.literal("prepare"),
+    workspaceId: z.string().uuid(),
+    today: z.iso.date(),
+    daily: z.boolean().optional(),
+  }),
   z.object({
     action: z.literal("feedback"),
     workspaceId: z.string().uuid(),

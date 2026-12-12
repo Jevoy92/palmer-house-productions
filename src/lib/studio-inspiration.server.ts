@@ -1,3 +1,4 @@
+import { PalStory, pitchDirection, verifyPitch } from "./pal-story";
 import { recentStudioArtwork } from "./studio-art-direction.server";
 import {
   artDirectionPrompt,
@@ -49,6 +50,15 @@ async function action(
   const result = await rpc("studio_inspiration_action", { wid, actor, action: name, payload });
   if (result.error) throw new Error(result.error.message);
   return result.data as unknown as Record<string, unknown>;
+}
+// During a rolling release the previous RPC can still serve the existing feed.
+async function dailyAction(wid: string, actor: string, name: "daily_snapshot" | "daily_refill") {
+  try {
+    return await action(wid, actor, name);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("Unsupported inspiration action")) return undefined;
+    throw error;
+  }
 }
 export async function handleStudioInspiration(request: Request): Promise<Response> {
   try {
@@ -109,12 +119,21 @@ export async function handleStudioInspiration(request: Request): Promise<Respons
           likedIds,
         );
       }
-      const paths = snapshot.ideas
+      const edition = await dailyAction(input.workspaceId, user.id, "daily_snapshot");
+      snapshot.daily = edition?.ideas as InspirationSnapshot["ideas"];
+      const all = [...snapshot.ideas, ...(snapshot.daily || [])];
+      const paths = all
         .map((i) => i.image_path)
         .filter((p) => p.startsWith(input.workspaceId + "/generated/") && !p.includes(".."));
       if (paths.length) {
-        const signed = await client.storage.from("campaign-assets").createSignedUrls(paths, 1800);
+        const signed = await client.storage
+          .from("campaign-assets")
+          .createSignedUrls([...new Set(paths)], 1800);
         const urls = new Map((signed.data || []).map((v) => [v.path, v.signedUrl]));
+        snapshot.daily = snapshot.daily?.map((i) => ({
+          ...i,
+          image_url: urls.get(i.image_path) || undefined,
+        }));
         snapshot.ideas = snapshot.ideas.map((i) => ({
           ...i,
           image_url: urls.get(i.image_path) || undefined,
@@ -146,6 +165,7 @@ export async function handleStudioInspiration(request: Request): Promise<Respons
     if (Math.abs(new Date(input.today + "T12:00:00Z").getTime() - Date.now()) > 172800000)
       throw new Error("Your device date needs updating before preparing a calendar.");
     await action(input.workspaceId, user.id, "roll_dates", { date: input.today });
+    if (input.daily) await dailyAction(input.workspaceId, user.id, "daily_refill");
     const claim = await action(input.workspaceId, user.id, "claim");
     if (claim.status !== "claimed") return Response.json(claim);
     const pal = String(claim.pal) as PalName;
@@ -156,17 +176,38 @@ export async function handleStudioInspiration(request: Request): Promise<Respons
       if (!claim.pending) {
         // Automatic suggestions start from current identity, not old generated campaigns.
         const voice = buildBrandVoiceContext(brand.data);
+        const past = await client
+          .from("studio_inspirations")
+          .select("pal,body")
+          .eq("workspace_id", input.workspaceId)
+          .order("created_at", { ascending: false })
+          .limit(16);
+        if (past.error)
+          throw new Error("Recent Pal stories could not load. Retry before generating.");
+        const recentStoryBeats = (past.data ?? []).flatMap((row) => {
+          const brief = InspirationBrief.safeParse(row.body);
+          return brief.success && brief.data.story
+            ? [
+                {
+                  pal: row.pal,
+                  opening: brief.data.story.beats[0].line,
+                  subject: brief.data.story.beats[0].alt,
+                },
+              ]
+            : [];
+        });
         const body = await withStudioCredits(auth, "automatic_idea", async () => {
           const { parseStructured } = await import("./ai.server");
           const { sharedPalResearch, sharedResearchContext, sharedResearchRules } =
             await import("./studio-shared-research.server");
           const research = await sharedPalResearch(auth);
-          const generated = InspirationBrief.parse(
+          const generated = InspirationBrief.extend({ story: PalStory }).parse(
             await parseStructured(
-              InspirationBrief.omit({ research: true }),
+              InspirationBrief.omit({ research: true }).extend({ story: PalStory }),
               "pal_visual_idea",
               [
                 personaPrompt(pal),
+                pitchDirection(pal, Number(claim.revision)),
                 artDirectionPrompt(artStyle, recentArtwork),
                 sharedResearchRules,
                 `Your distinct contribution: ${angles[pal]}.`,
@@ -179,11 +220,19 @@ export async function handleStudioInspiration(request: Request): Promise<Respons
                 currentBrandIdentity: brand.data,
                 voice,
                 recentTitlesToAvoid: claim.recent,
+                recentStoryBeatsToAvoid: recentStoryBeats,
                 feedback: claim.feedback,
                 liveResearch: sharedResearchContext(research),
               }),
             ),
           );
+          verifyPitch(generated.story, [
+            generated.title,
+            generated.hook,
+            generated.caption,
+            ...generated.shots,
+            ...recentStoryBeats.map((beat) => beat.opening),
+          ]);
           return {
             ...generated,
             visual: taggedArtDirection(artStyle.id, generated.visual),

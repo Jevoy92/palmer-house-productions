@@ -17,7 +17,7 @@ export function studioErrorMessage(
     )
   )
     return "The connection didn’t finish. Check your connection, then refresh to see whether your work completed before trying again. You can return to Today at any time.";
-  if (/^\s*[\[{]/.test(message))
+  if (/^\s*[[{]/.test(message))
     return "Some details weren’t accepted. Review the fields and try again, or return to Today.";
   return message.length > 600 ? fallback : message;
 }

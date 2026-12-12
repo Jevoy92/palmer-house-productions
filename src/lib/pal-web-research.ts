@@ -42,7 +42,7 @@ export type PalResearchResult = {
   additionalCredits: number;
   notice?: string;
 };
-const markdownLabel = (s: string) => s.replace(/[\[\]()*_`<>\\\r\n]/g, " ").slice(0, 180);
+const markdownLabel = (s: string) => s.replace(/[[\]()*_`<>\\\r\n]/g, " ").slice(0, 180);
 
 export function researchEvidence(sources: ResearchSource[], checkedAt: string) {
   return JSON.stringify({

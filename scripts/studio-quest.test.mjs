@@ -43,7 +43,7 @@ function video(seconds = 30, type = "vide") {
 test("All shared challenge IDs exist in the untouched catalog", () => {
   assert.equal(questMissionIDs.length, 52);
   assert.equal(new Set(questMissionIDs).size, 52);
-  const sql = fs.readFileSync("drizzle/migrations/0008_studio_quest_community.sql", "utf8");
+  const sql = fs.readFileSync("scripts/migrations/studio-quest-community.sql", "utf8");
   const pool = sql
     .match(/pool text\[\] := ARRAY\[([^\]]+)\]/)[1]
     .match(/'([^']+)'/g)

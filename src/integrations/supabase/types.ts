@@ -3558,11 +3558,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      ensure_studio_pal_conversation: { Args: { wid: string; base_pal: string; profile_id?: string | null }; Returns: Database["public"]["Tables"]["conversations"]["Row"] }
-      studio_pal_history: { Args: { wid: string; thread_id: string; page_offset?: number; page_size?: number }; Returns: Database["public"]["Tables"]["assistant_messages"]["Row"][] }
-      save_studio_business_pal_v2: { Args: { wid: string; expected_at: string; pal_name: string; direction: string; image_path: string; personality_text: string; main_color: string | null }; Returns: Json }
-      apply_studio_pal_action: { Args: { wid: string; thread_id: string; request_id: string; action_kind: string; proposal: Json }; Returns: Json }
-
       add_credits: {
         Args: {
           p_amount: number

@@ -42,7 +42,7 @@ export async function createBusinessPal(
   return withStudioCredits(auth, "avatar", async () => {
     const { generateStudioImage } = await import("./ai.server");
     const prompt =
-      palAvatarPrompt(design.name, design.description) +
+      palAvatarPrompt(design.name, design.description, "full-body") +
       (reference
         ? "\nThis is an edit of the supplied character. Preserve their identity and unchanged details; apply only the requested appearance changes. Show the full body with room around the character, no text or logo."
         : "\nShow a full-body fictional character with room around them, no text or logo.") +
@@ -76,7 +76,7 @@ export async function createBusinessPal(
 }
 export async function saveBusinessPal(client: StudioServerClient, wid: string, design: Design) {
   const path = assertWorkspaceStoragePath(wid, design.path!);
-  if (!path.startsWith(wid + "/pals/")) throw new Error("Choose a generated business Pal.");
+  if (!path.startsWith(wid + "/pals/")) throw new Error("Choose a generated look for your Pal.");
   const file = await client.storage.from("campaign-assets").download(path);
   if (file.error || !file.data || file.data.size > 5 * 1024 * 1024)
     throw new Error("Your Pal image is unavailable.");

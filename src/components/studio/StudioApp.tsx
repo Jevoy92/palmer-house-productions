@@ -1,3 +1,4 @@
+import { campaignCover, attachedCampaignVisual } from "@/lib/studio-campaign-visual";
 import { StudioCreativeTools } from "./StudioCreativeTools";
 import { StudioOnboardingResearch } from "./StudioOnboardingResearch";
 import { StudioResearchProgress } from "./StudioResearchProgress";
@@ -5473,7 +5474,10 @@ function CampaignCard({ campaign }: { campaign: Campaign }) {
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState(false);
   const lane = lanes[campaign.primary_lane as keyof typeof lanes] || lanes.spotlight;
-  const campaignAssets = assets.filter((item) => item.campaign_id === campaign.id);
+  const campaignAssets = assets.filter(
+    (item) => item.campaign_id === campaign.id && !attachedCampaignVisual(item, assets),
+  );
+  const cover = campaignCover(campaign, assets);
   const approved = campaignAssets.filter((item) => item.status === "approved").length;
   return (
     <article className="relative overflow-hidden rounded-xl border border-border bg-white">
@@ -5483,10 +5487,8 @@ function CampaignCard({ campaign }: { campaign: Campaign }) {
         className="block p-5 pr-14 hover:bg-mist"
       >
         <div className="studio-campaign-cover">
-          {campaignAssets.length ? (
-            <StudioAssetVisual
-              asset={campaignAssets.find((asset) => assetMediaUrl(asset)) || campaignAssets[0]}
-            />
+          {cover ? (
+            <StudioAssetVisual asset={cover} />
           ) : (
             <StudioGraphic
               name={

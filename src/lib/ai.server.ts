@@ -125,7 +125,7 @@ export async function parseStructured<T extends z.ZodTypeAny>(
 export async function generateStudioImage(
   prompt: string,
   brandLogo?: string,
-  referenceKind: "logo" | "character" = "logo",
+  referenceKind: "logo" | "character" | "person" | "image" = "logo",
 ) {
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) throw new Error("Image generation is not configured for this project.");
@@ -150,9 +150,13 @@ export async function generateStudioImage(
                   type: "text",
                   text:
                     boundedPrompt +
-                    (referenceKind === "character"
-                      ? "\nThe attached image is the existing character. Preserve their recognizable face, identity and sculpted style while applying the requested changes. No text."
-                      : "\nThe attached image is the member’s real brand logo. Use it as a visual reference, preserving its recognizable shape and palette. Do not invent a different logo. Only the provided wordmark may appear as text."),
+                    (referenceKind === "person"
+                      ? "\nThe attached photo is the member’s personal reference. Preserve their recognizable likeness and natural features. Apply the requested setting and style; do not substitute another person."
+                      : referenceKind === "image"
+                        ? "\nThe attached image is the existing campaign artwork. Apply the requested edits while preserving the aspects the member did not ask to change."
+                        : referenceKind === "character"
+                          ? "\nThe attached image is the existing character. Preserve their recognizable face, identity and sculpted style while applying the requested changes. No text."
+                          : "\nThe attached image is the member’s real brand logo. Use it as a visual reference, preserving its recognizable shape and palette. Do not invent a different logo. Only the provided wordmark may appear as text."),
                 },
                 { type: "image_url", image_url: { url: brandLogo } },
               ]

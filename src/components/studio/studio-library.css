@@ -455,3 +455,47 @@ html[data-studio-motion="reduce"] .studio-library-kind button {
     transition: none;
   }
 }
+
+/* A campaign is one image-led item, with supporting image records kept inside. */
+.studio-library-folders > a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  padding: 0 0 14px;
+  overflow: hidden;
+}
+.studio-library-campaign-cover {
+  grid-column: 1 / -1;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--studio-bg);
+}
+.studio-library-campaign-cover .studio-asset-visual {
+  width: 100%;
+  height: 100%;
+}
+.studio-library-campaign-cover > span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--studio-muted);
+  font-size: 13px;
+}
+.studio-library-folders > a > span {
+  padding-left: 14px;
+}
+.studio-library-folders > a > svg {
+  margin-right: 14px;
+}
+.studio-library-folders strong {
+  white-space: normal;
+}
+@media (max-width: 1050px) {
+  .studio-library-folders {
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  }
+  .studio-library-folders > a:nth-child(n + 2) {
+    display: grid;
+  }
+}

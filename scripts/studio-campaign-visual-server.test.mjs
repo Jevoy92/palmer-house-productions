@@ -4,6 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import * as contract from "../src/lib/studio-campaign-visual.ts";
+import * as art from "../src/lib/studio-art-direction.ts";
 const wid = "11111111-1111-4111-8111-111111111111",
   cid = "22222222-2222-4222-8222-222222222222",
   rid = "33333333-3333-4333-8333-333333333333";
@@ -12,6 +13,7 @@ function fixture({
   existing = false,
   referencePath,
   uploadFailure = false,
+  historyFailure = false,
 } = {}) {
   let generated = 0,
     charged = 0,
@@ -83,6 +85,14 @@ function fixture({
   };
   const mocks = {
     "./studio-campaign-visual": contract,
+    "./studio-art-direction": art,
+    "./studio-art-direction.server": {
+      recentStudioArtwork: async (_client, workspaceId) => {
+        assert.equal(workspaceId, wid);
+        if (historyFailure) throw new Error("Recent artwork could not load");
+        return [];
+      },
+    },
     "./studio-auth.server": {
       authorizedStudioClient: async () => ({ client, user: { id: "actor" } }),
     },
@@ -169,4 +179,11 @@ test("storage failures do not create broken campaign image records", async () =>
   const f = fixture({ uploadFailure: true });
   await assert.rejects(f.run(), /could not be saved/);
   assert.equal(f.stats().inserts.length, 0);
+});
+
+test("artwork history failure prevents new cover charges and generation", async () => {
+  const f = fixture({ historyFailure: true });
+  await assert.rejects(f.run(), /Recent artwork/);
+  assert.equal(f.stats().charged, 0);
+  assert.equal(f.stats().generated, 0);
 });

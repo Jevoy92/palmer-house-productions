@@ -219,7 +219,8 @@ function backendFixture(options = {}) {
     from(table) {
       const query = { table, action: "select", filters: [], values: undefined };
       const builder = {
-        select() {
+        select(columns) {
+          query.columns = columns;
           return builder;
         },
         insert(values) {
@@ -246,6 +247,12 @@ function backendFixture(options = {}) {
           query.filters.push([key, value]);
           return builder;
         },
+        order() {
+          return builder;
+        },
+        limit() {
+          return builder;
+        },
         async single() {
           return execute();
         },
@@ -267,6 +274,10 @@ function backendFixture(options = {}) {
           return options.libraryError
             ? { error: { message: "write failed" }, data: null }
             : { data: { id: query.values.id }, error: null };
+        if (table === "campaign_assets" && query.columns === "title,content,metadata") {
+          assert.ok(query.filters.some(([k, v]) => k === "workspace_id" && v === workspaceId));
+          return { data: [], error: null };
+        }
         if (table === "campaign_assets" && query.action === "select")
           return {
             data: {

@@ -125,9 +125,11 @@ function fixture(options = {}) {
     from(table) {
       let filters = [],
         action = "select",
-        values;
+        values,
+        historyQuery = false;
       const chain = {
-        select() {
+        select(columns) {
+          historyQuery = columns === "title,content,metadata";
           return chain;
         },
         eq(k, v) {
@@ -158,6 +160,13 @@ function fixture(options = {}) {
       async function execute() {
         writes.push({ table, action, filters, values });
         if (action === "insert") return { data: { id: values.id || imageId }, error: null };
+        if (table === "campaign_assets" && historyQuery) {
+          assert.ok(filters.some(([k, v]) => k === "workspace_id" && v === workspaceId));
+          return {
+            data: rows.filter((row) => filters.every(([k, v]) => row[k] === v)),
+            error: null,
+          };
+        }
         if (table === "campaign_assets")
           return {
             data: rows.find((row) => filters.every(([k, v]) => row[k] === v)) || null,

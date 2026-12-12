@@ -1,3 +1,4 @@
+import { artDirectionPrompt, chooseArtStyle, type ArtHistory } from "./studio-art-direction.ts";
 import { z } from "zod";
 
 export const CampaignVisualRequest = z.object({
@@ -13,6 +14,8 @@ export function campaignVisualPrompt(
   campaign: { title: string; topic: string; goal: string; audience: string },
   input: z.infer<typeof CampaignVisualRequest>,
   knowledge: string,
+  recent: ArtHistory[] = [],
+  seed = input.campaignId,
 ) {
   const variations = [
     "A strong close focal subject with clean negative space and an immediate visual hook.",
@@ -21,15 +24,15 @@ export function campaignVisualPrompt(
   ];
   return `Create one original still image, landscape 16:9. ${
     input.role === "campaign_cover"
-      ? "This is the campaign's identifying cover: an editorial image specifically illustrating its theme, not a final video thumbnail. No text unless the member explicitly requests exact words."
+      ? "This is the campaign's identifying cover: an editorial image specifically illustrating its theme, not a final video thumbnail. Optional text-led artwork may use a short exact phrase from the campaign title or member direction; no invented copy."
       : "This is an optional video thumbnail, separate from the campaign's identifying cover. Use a clear focal subject and readable composition at small size. Do not invent sensational claims, numbers or results. No lettering unless exact words were requested."
   }
-${variations[input.variation]}
+${input.role === "campaign_cover" ? artDirectionPrompt(chooseArtStyle(seed, recent), recent) : variations[input.variation]}
 Brand context: ${knowledge}
 Campaign source data: ${JSON.stringify(campaign)}
 Member direction: ${input.direction || "Illustrate the campaign's specific topic and goal."}
 Preferred colors: ${input.colors || "Use the saved Brand DNA palette."}
-Visual style: ${input.style || "Premium editorial photography."}
+Visual style: ${input.style && input.style !== "Surprise me · varied artwork" ? input.style : input.role === "campaign_cover" ? "Use the proposed art direction above." : "Choose a bold, topic-specific video thumbnail treatment."}
 Never present an illustrative scene as evidence of completed client work or real results. Preserve the subject's likeness if a member-supplied personal reference is attached. Do not change their identity or invent endorsements.`;
 }
 

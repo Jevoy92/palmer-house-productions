@@ -37,7 +37,7 @@ function MembershipPage() {
             glyph="chat"
             lane="spotlight"
             title="Start with a conversation"
-            body="Give your Pal a brief, reference, or question. Your Brand DNA, recent work, and saved context help the conversation pick up where you left off."
+            body="Each Pal has an ongoing conversation. Bring a question or a reference, then return to that Pal whenever you want to pick up the thread."
           />
           <Card
             glyph="spark"
@@ -49,7 +49,7 @@ function MembershipPage() {
             glyph="library"
             lane="system"
             title="Keep the work connected"
-            body="Save ideas, find finished drafts in your Library, and plan dates in your Calendar. Copy or export what you need for the tools you already use."
+            body="Turn a conversation into a campaign, a calendar entry, or a shared memory. Review and edit the details before saving."
           />
         </CardGrid>
       </Section>
@@ -94,7 +94,7 @@ function MembershipPage() {
       <Section
         eyebrow="A simple first visit"
         title="Bring one idea. Find your rhythm."
-        subtitle="The getting-started checklist inside Studio helps you add your brand, meet a Pal, and make your first useful draft."
+        subtitle="Set up your brand, meet a Pal, and choose a suggestion from My Ideas to develop into your first draft."
         align="left"
       >
         <div className="ph-studio-intro">
@@ -103,8 +103,9 @@ function MembershipPage() {
               Tell us what makes your business yours.
             </h3>
             <p>
-              Add your audience, voice, and a few references to Brand DNA. Pick a Pal whose
-              personality feels right. Then start with one post, one script, or one question.
+              Start with a website, social handle, or business name and city. You can also read a
+              PDF or text file on your device and choose what to include. Check the details before
+              saving your brand profile.
             </p>
             <Link to="/membership/sprint" className="ph-inline-link">
               See the first-week guide <ArrowRight size={17} />
@@ -143,7 +144,7 @@ function MembershipPage() {
             },
             {
               q: "Will switching Pals lose my work?",
-              a: "Your content and brand context belong to your workspace. Pals share that context, while keeping their distinct personalities. You can review and manage saved memory in Studio.",
+              a: "Each Pal keeps a separate chat. Your Pals can use your brand details, saved memories, and relevant excerpts from other conversations in the same workspace. You can review and edit shared memory in Settings.",
             },
             {
               q: "What if I only need help planning?",

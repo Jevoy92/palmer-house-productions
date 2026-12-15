@@ -80,32 +80,44 @@ export function suggestedDate(anchor: string, pal: string) {
   );
   return date.toISOString().slice(0, 10);
 }
-export const InspirationRequest = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("snapshot"), workspaceId: z.string().uuid() }),
-  z.object({
-    action: z.literal("prepare"),
-    workspaceId: z.string().uuid(),
-    today: z.iso.date(),
-    daily: z.boolean().optional(),
-  }),
-  z.object({
-    action: z.literal("feedback"),
-    workspaceId: z.string().uuid(),
-    id: z.string().uuid(),
-    vote: z.number().int().min(-1).max(1),
-    reason: z
-      .enum(["", "Not relevant", "Wrong tone", "Too much effort", "Already covered"])
-      .default(""),
-  }),
-  z.object({
-    action: z.literal("save"),
-    workspaceId: z.string().uuid(),
-    id: z.string().uuid(),
-    expectedUpdatedAt: z.string().datetime({ offset: true }),
-    body: InspirationBrief,
-    checks: z.array(z.number().int().min(0).max(2)).max(3),
-    date: z.iso.date(),
-    planned: z.boolean(),
-    publishAt: z.string().datetime({ offset: true }),
-  }),
-]);
+// The AI contract remains three shots. Only owner edits can extend a checklist.
+const OwnerBrief = InspirationBrief.extend({
+  shots: z.array(z.string().trim().min(5).max(260)).min(3).max(24),
+});
+export const InspirationRequest = z
+  .discriminatedUnion("action", [
+    z.object({ action: z.literal("snapshot"), workspaceId: z.string().uuid() }),
+    z.object({
+      action: z.literal("prepare"),
+      workspaceId: z.string().uuid(),
+      today: z.iso.date(),
+      daily: z.boolean().optional(),
+    }),
+    z.object({
+      action: z.literal("feedback"),
+      workspaceId: z.string().uuid(),
+      id: z.string().uuid(),
+      vote: z.number().int().min(-1).max(1),
+      reason: z
+        .enum(["", "Not relevant", "Wrong tone", "Too much effort", "Already covered"])
+        .default(""),
+    }),
+    z.object({
+      action: z.literal("save"),
+      workspaceId: z.string().uuid(),
+      id: z.string().uuid(),
+      expectedUpdatedAt: z.string().datetime({ offset: true }),
+      body: OwnerBrief,
+      checks: z.array(z.number().int().min(0).max(23)).max(24),
+      date: z.iso.date(),
+      planned: z.boolean(),
+      publishAt: z.string().datetime({ offset: true }),
+    }),
+  ])
+  .refine(
+    (input) =>
+      input.action !== "save" ||
+      (input.checks.every((n) => n < input.body.shots.length) &&
+        new Set(input.checks).size === input.checks.length),
+    { message: "Each check must refer to a different shot in this post.", path: ["checks"] },
+  );

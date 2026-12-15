@@ -26,8 +26,10 @@ function fixture({ fail = false, pending = false, profileID = null } = {}) {
   };
   const client = {
     async rpc(name, args) {
-      if (name === "studio_pal_history") return { data: [{role:"user",body:"Earlier shared history"}], error: null };
-      if (name === "apply_studio_pal_action") return {data:{id:requestId,kind:args.action_kind,status:"saved"},error:null};
+      if (name === "studio_pal_history")
+        return { data: [{ role: "user", body: "Earlier shared history" }], error: null };
+      if (name === "apply_studio_pal_action")
+        return { data: { id: requestId, kind: args.action_kind, status: "saved" }, error: null };
       throw new Error("Unexpected RPC " + name);
     },
     from(table) {
@@ -181,14 +183,34 @@ test("mobile reply uses the saved custom identity, not client impersonation", as
 });
 
 test("Pal reply receives the combined ongoing history", async () => {
- const f=fixture(); const r=await f.handle(f.request()); assert.equal(r.status,200);
- assert.equal(f.lastInput().recentMessages[0].body,"Earlier shared history");
+  const f = fixture();
+  const r = await f.handle(f.request());
+  assert.equal(r.status, 200);
+  assert.equal(f.lastInput().recentMessages[0].body, "Earlier shared history");
 });
 test("calendar actions require explicit date and channel before saving", async () => {
- const f=fixture(); const r=await f.handle(f.request({action:"applyPalAction",actionKind:"calendar",proposal:{title:"A post",body:"Useful content"}}));
- assert.equal(r.status,400); assert.match((await r.json()).error,/channel and date/); assert.equal(f.calls(),0);
+  const f = fixture();
+  const r = await f.handle(
+    f.request({
+      action: "applyPalAction",
+      actionKind: "calendar",
+      proposal: { title: "A post", body: "Useful content" },
+    }),
+  );
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).error, /channel and date/);
+  assert.equal(f.calls(), 0);
 });
 test("reviewed actions save without another paid model request", async () => {
- const f=fixture(); const r=await f.handle(f.request({action:"applyPalAction",actionKind:"memory",proposal:{title:"My voice",body:"Keep my captions direct"}}));
- assert.equal(r.status,200); assert.equal((await r.json()).status,"saved"); assert.equal(f.calls(),0);
+  const f = fixture();
+  const r = await f.handle(
+    f.request({
+      action: "applyPalAction",
+      actionKind: "memory",
+      proposal: { title: "My voice", body: "Keep my captions direct" },
+    }),
+  );
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).status, "saved");
+  assert.equal(f.calls(), 0);
 });

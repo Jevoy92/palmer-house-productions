@@ -20,12 +20,14 @@ let cacheDir;
 
 const fixture = `
 export const fixture = window.studioFixture = {
+  memberships:window.initialMemberships || [{workspace_id:'workspace',role:'owner',workspaces:{name:'Isolated fixture'}}],
+  workspaceReads:[],
   feedRuns:0, membershipError: false, insertError: false, responseError: false, responseDelay: 0,
   ideas: [], uploads: [], directionError: false, assets: [], campaigns: [], assetUpdateError: false, campaignOutput: null,
   delays: {}, inserts: [], recentMessages: [], microphoneCancels: 0, permissionDelay: 0,
-  messages: [], conversations: [
-    {id:'a', workspace_id:'workspace', title:'Thread A', pal:'Raquel', archived:false, message_count:0},
-    {id:'b', workspace_id:'workspace', title:'Thread B', pal:'Kiana', archived:false, message_count:0},
+  messages: [], mobile: [], settings:{workspace_id:'workspace',preferred_pal:'raquel'}, conversations: [
+    {id:'a', workspace_id:'workspace', title:'Thread A', pal:'raquel', pal_profile_id:null, created_at:'2026-05-01', updated_at:'2026-05-01', archived:false, message_count:0},
+    {id:'b', workspace_id:'workspace', title:'Thread B', pal:'kiana', pal_profile_id:null, created_at:'2026-05-01', updated_at:'2026-05-01', archived:false, message_count:0},
   ],
 };
 const session = {access_token:'fixture-only', user:{id:'member'}};
@@ -33,17 +35,27 @@ class Query {
   constructor(table) {this.table=table;this.filters={};this.operation='read';}
   select(){return this;} eq(key,value){this.filters[key]=value;return this;}
   order(){return this;} limit(){return this;} lt(){return this;}
-  maybeSingle(){return this;} single(){return this;}
+  maybeSingle(){this.one=true;return this;} single(){this.one=true;return this;}
+  in(key,values){this.allowed={key,values};return this;}
   insert(value){this.operation='insert';this.value=value;return this;}
   update(value){this.operation='update';this.value=value;return this;}
   async result(){
     const id=this.filters.id;
     if(fixture.delays[id]) await new Promise(resolve=>setTimeout(resolve,fixture.delays[id]));
-    if(this.table==='workspace_members') return fixture.membershipError ? {data:null,error:new Error('Membership unavailable')} : {data:{workspace_id:'workspace'},error:null};
+    if(this.table==='workspace_members') {
+      return fixture.membershipError ? {data:null,error:new Error('Membership unavailable')} : {data:fixture.memberships,error:null};
+    }
     if(this.table==='profiles') return {data:{id:'member',full_name:'Test member'},error:null};
-    if(this.table==='workspaces') return {data:{id:'workspace',name:'Isolated fixture'},error:null};
-    if(this.table==='brand_profiles') return {data:{workspace_id:'workspace',brand_name:'Fixture'},error:null};
-    if(this.table==='workspace_settings') return {data:{workspace_id:'workspace',preferred_pal:'Raquel'},error:null};
+    if(this.table==='workspaces') {
+      fixture.workspaceReads.push(id);
+      const member=fixture.memberships.find(row=>row.workspace_id===id);
+      return member ? {data:{id,name:member.workspaces.name},error:null} : {data:null,error:new Error('Not a member')};
+    }
+    if(this.table==='brand_profiles') return {data:{workspace_id:this.filters.workspace_id,business_name:'Fixture',description:'Video services for local businesses.'},error:null};
+    if(this.table==='workspace_settings') {
+      if(this.operation==='update') Object.assign(fixture.settings,this.value);
+      return {data:{...fixture.settings,workspace_id:this.filters.workspace_id},error:null};
+    }
     if(this.table==='workspace_subscriptions') return {data:null,error:null};
     if(this.table==='campaigns') {
       if(this.operation==='insert') {const row={id:'campaign-test',...this.value};fixture.campaigns.push(row);return {data:row,error:null};}
@@ -61,7 +73,8 @@ class Query {
     if(this.table==='conversations') {
       if(this.operation==='insert') {const row={id:crypto.randomUUID(),archived:false,message_count:0,...this.value};fixture.conversations.push(row);return {data:row,error:null};}
       if(this.operation==='update') {const row=fixture.conversations.find(row=>row.id===id);Object.assign(row,this.value);return {data:{...row},error:null};}
-      return {data:id ? {...fixture.conversations.find(row=>row.id===id)} : [...fixture.conversations],error:null};
+      const matches=fixture.conversations.filter(row=>Object.entries(this.filters).every(([key,val])=>row[key]===val));
+      return {data:structuredClone(this.one ? matches[0] || null : matches),error:null};
     }
     if(this.table==='assistant_messages') {
       if(this.operation==='insert') {
@@ -70,24 +83,70 @@ class Query {
         const rows=this.value.map(row=>({id:crypto.randomUUID(),user_id:null,...row}));
         fixture.messages.push(...rows);return {data:rows,error:null};
       }
-      const rows=fixture.messages.filter(row=>!this.filters.conversation_id || row.conversation_id===this.filters.conversation_id);
+      const rows=fixture.messages.filter(row=>Object.entries(this.filters).every(([key,val])=>row[key]===val)
+        && (!this.allowed || this.allowed.values.includes(row[this.allowed.key])));
       return {data:[...rows].reverse(),error:null};
     }
     return {data:[],error:null};
   }
   then(resolve,reject){return this.result().then(resolve,reject);}
 }
-export const supabase={from:table=>new Query(table),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%221%22%20height=%221%22/%3E"},error:null}),upload:async(path,file)=>{fixture.uploads.push({path,name:file.name});return {data:{path},error:null};}})}, auth:{
+function history({wid,thread_id,page_offset=0,page_size=200}){
+  const thread=fixture.conversations.find(row=>row.workspace_id===wid && row.id===thread_id);
+  if(!thread) throw new Error("Conversation unavailable");
+  const ids=new Set(fixture.conversations.filter(row=>row.workspace_id===wid && row.pal===thread.pal
+    && (row.pal_profile_id??null)===(thread.pal_profile_id??null) && (!row.archived || row.id===thread_id)).map(row=>row.id));
+  return fixture.messages.filter(row=>row.workspace_id===wid && ids.has(row.conversation_id))
+    .sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id))
+    .slice(page_offset,page_offset+page_size);
+}
+async function rpc(name,args){
+  if(name==='studio_pal_history') return {data:history(args),error:null};
+  if(name!=='ensure_studio_pal_conversation') throw new Error('Unexpected RPC '+name);
+  const matches=fixture.conversations.filter(row=>row.workspace_id===args.wid && row.pal===args.base_pal
+    && (row.pal_profile_id??null)===(args.profile_id??null) && !row.archived);
+  const existing=matches.sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id))[0];
+  if(existing) return {data:{...existing},error:null};
+  const date=new Date().toISOString();
+  const row={id:crypto.randomUUID(),workspace_id:args.wid,pal:args.base_pal,pal_profile_id:args.profile_id??null,
+    created_at:date,updated_at:date,title:'With '+args.base_pal,archived:false,message_count:0};
+  fixture.conversations.push(row);
+  return {data:{...row},error:null};
+}
+export const supabase={rpc,from:table=>new Query(table),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%221%22%20height=%221%22/%3E"},error:null}),upload:async(path,file)=>{fixture.uploads.push({path,name:file.name});return {data:{path},error:null};}})}, auth:{
   getSession:async()=>({data:{session},error:null}),
   onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),
 }};
 export const response={reply:'A saved response.',headline:'One useful direction',recommendations:[],memorySuggestions:[],keyPoints:[],followUps:[]};
-export async function askStudioPal({data}){
-  fixture.recentMessages=data.recentMessages;
+const originalFetch=window.fetch.bind(window);
+const replies = new Map();
+window.fetch=async(url,options)=>{
+  if(url!=='/api/studio/mobile') return originalFetch(url,options);
+  const input=JSON.parse(options.body);
+  fixture.mobile.push(input);
+  if(options.headers.Authorization!=='Bearer '+session.access_token || input.version!==1
+     || input.workspaceId!=='workspace' || !input.requestId)
+    return Response.json({error:'Invalid lifecycle request'},{status:400});
+  if(input.action==='replyStatus') return Response.json({state:'pending',progress:'reading'});
+  if(input.action==='preparePalAction') return Response.json({proposal:{title:"A plan",body:"Our story"}});
+  if(input.action==='applyPalAction') {
+    if(fixture.actionPending) return Response.json({error:"Waiting for confirmation"},{status:409});
+    return Response.json({status:"saved",id:crypto.randomUUID(),kind:input.actionKind,title:input.proposal.title});
+  }
+  if(input.action!=='reply') return Response.json({error:'Unexpected action'},{status:400});
+  const thread=fixture.conversations.find(row=>row.id===input.conversationId && row.workspace_id===input.workspaceId);
+  if(!thread) return Response.json({error:'Invalid thread'},{status:404});
+  if(replies.has(input.requestId)) return Response.json(replies.get(input.requestId));
+  fixture.recentMessages=history({wid:thread.workspace_id,thread_id:thread.id,page_size:11}).reverse();
+  if(fixture.deferReply) await new Promise(resolve=>{ fixture.finishReply=resolve; });
   if(fixture.responseDelay) await new Promise(resolve=>setTimeout(resolve,fixture.responseDelay));
-  if(fixture.responseError) throw new Error('Response unavailable');
-  return {response,originatingPal:{kind:"pal",pal:data.pal,name:data.pal}};
-}
+  if(fixture.responseError) return Response.json({error:'Response unavailable'},{status:422});
+  const reply={response,originatingPal:{kind:"pal",pal:thread.pal,name:thread.pal}};
+  replies.set(input.requestId,reply);
+  return Response.json(reply);
+};
+export const getStudioTranscriptionStatus=async()=>({enabled:true,reason:''});
+export const prepareStudioVoiceFile=async(file)=>file;
 export const analyzeStudioContentSource=()=>{}, analyzeStudioWebsite=()=>{};
 export const getStudioCreditSummary=async()=>null, createStudioCreditCheckout=async()=>({ok:false});
 export async function loadStudioMemory(){return {entries:[],legacy:{},available:true};}
@@ -116,10 +175,11 @@ import {createRoot} from 'react-dom/client';
 import {StudioProvider,useStudio} from '@/components/studio/StudioProvider';
 import {ComposerIntake} from '@/components/studio/ComposerIntake';
 import {StudioAssistant} from '@/components/studio/StudioAssistant';
+import {StudioPalInbox} from '@/components/studio/StudioPalInbox';
 import {StudioIdeasBoard} from '@/components/studio/StudioIdeasBoard';
 import {createRootRoute,createRoute,createRouter,createMemoryHistory,RouterProvider,Outlet} from '@tanstack/react-router';
 const rootRoute=createRootRoute({component:Outlet});
-const indexRoute=createRoute({getParentRoute:()=>rootRoute,path:'/studio/conversations',validateSearch:search=>({prompt:search.prompt}),component:()=> <StudioAssistant/>});
+const indexRoute=createRoute({getParentRoute:()=>rootRoute,path:'/studio/conversations',validateSearch:search=>({prompt:search.prompt}),component:()=>indexRoute.useSearch().prompt ? <StudioAssistant/> : <StudioPalInbox/>});
 const conversationRoute=createRoute({getParentRoute:()=>rootRoute,path:'/studio/conversations/$conversationId',component:()=> <StudioAssistant conversationId={conversationRoute.useParams().conversationId}/>});
 const ideasRoute=createRoute({getParentRoute:()=>rootRoute,path:'/studio/ideas',component:StudioIdeasBoard});
 const createRouteFixture=createRoute({getParentRoute:()=>rootRoute,path:'/studio/create',validateSearch:search=>({idea:search.idea}),component:()=> <p>Creation workflow</p>});
@@ -159,6 +219,7 @@ before(async () => {
               "@/lib/studio-recovery-server",
               "@/lib/studio-memory-server",
               "@/lib/studio-credit-server",
+              "@/lib/studio-transcription-server",
               "@/lib/supabase/client",
               "@/lib/audio-wav",
             ].includes(id)
@@ -212,6 +273,8 @@ before(async () => {
         "react-markdown",
         "remark-gfm",
         "@radix-ui/react-dialog",
+        "@radix-ui/react-slot",
+        "class-variance-authority",
         "clsx",
         "tailwind-merge",
         "zod",
@@ -231,13 +294,14 @@ after(async () => {
   if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
 });
 
-async function pageForTest() {
+async function pageForTest(setup) {
   const page = await browser.newPage();
   page.setDefaultTimeout(10000);
   page.on("pageerror", (error) => console.error(error.message));
   await page.route("**/*", (route) =>
     new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
   );
+  if (setup) await page.addInitScript(setup);
   await page.goto(origin);
   await page.waitForFunction(() => window.studioApi && !window.studioApi.loading);
   return page;
@@ -261,6 +325,69 @@ test("a membership failure is recoverable and is never mistaken for new-workspac
   await page.close();
 });
 
+test("business chooser ignores an inaccessible remembered business and loads only the selected membership", async () => {
+  const page = await pageForTest(() => {
+    window.initialMemberships = [
+      { workspace_id: "workspace", role: "owner", workspaces: { name: "Isolated fixture" } },
+      { workspace_id: "second", role: "member", workspaces: { name: "Second studio" } },
+    ];
+    localStorage.setItem("studio.business.v1:member", "former-business");
+  });
+  assert.deepEqual(
+    await page.evaluate(() => ({
+      choices: window.studioApi.businesses,
+      selected: window.studioApi.workspace,
+      error: window.studioApi.loadError,
+      reads: window.studioFixture.workspaceReads,
+      feedRuns: window.studioFixture.feedRuns,
+    })),
+    {
+      choices: [
+        { id: "workspace", name: "Isolated fixture" },
+        { id: "second", name: "Second studio" },
+      ],
+      selected: null,
+      error: null,
+      reads: [],
+      feedRuns: 0,
+    },
+  );
+  await assert.rejects(
+    page.evaluate(() => window.studioApi.switchBusiness("former-business")),
+    /Choose a business you belong to/,
+  );
+  await page.evaluate(async () => {
+    window.studioFixture.conversations.push({
+      ...window.studioFixture.conversations[0],
+      id: "second-thread",
+      workspace_id: "second",
+      title: "Only this business",
+    });
+    await window.studioApi.switchBusiness("second");
+    window.showAssistant(true);
+  });
+  await page.getByRole("link", { name: /Only this business/ }).waitFor();
+  assert.deepEqual(
+    await page.evaluate(() => ({
+      selected: window.studioApi.workspace,
+      brand: window.studioApi.brand.workspace_id,
+      threads: window.studioApi.conversations.map((row) => row.id),
+      reads: window.studioFixture.workspaceReads,
+      tab: sessionStorage.getItem("studio.business.v1:member"),
+      remembered: localStorage.getItem("studio.business.v1:member"),
+    })),
+    {
+      selected: { id: "second", name: "Second studio" },
+      brand: "second",
+      threads: ["second-thread"],
+      reads: ["second"],
+      tab: "second",
+      remembered: "second",
+    },
+  );
+  await page.close();
+});
+
 test("model and storage failures roll back the optimistic row; retry stores one atomic exchange", async () => {
   const page = await pageForTest();
   await page.evaluate(() => window.studioApi.openConversation("a"));
@@ -268,7 +395,7 @@ test("model and storage failures roll back the optimistic row; retry stores one 
     await page.evaluate(async (failure) => {
       window.studioFixture[failure] = true;
       try {
-        await window.studioApi.askPal("A question for this thread", "Raquel", "a");
+        await window.studioApi.askPal("A question for this thread", "raquel", "a");
       } catch {}
       window.studioFixture[failure] = false;
     }, failure);
@@ -277,13 +404,21 @@ test("model and storage failures roll back the optimistic row; retry stores one 
     assert.equal(await page.evaluate(() => window.studioApi.assistantMessages.length), 0);
     assert.equal(await page.evaluate(() => window.studioFixture.messages.length), 0);
   }
-  await page.evaluate(() => window.studioApi.askPal("A question for this thread", "Raquel", "a"));
+  await page.evaluate(() => window.studioApi.askPal("A question for this thread", "raquel", "a"));
   await page.waitForFunction(() => window.studioApi.conversationMessages.length === 2);
   assert.deepEqual(
     await page.evaluate(() => window.studioFixture.messages.map((row) => row.role)),
     ["user", "assistant"],
   );
   assert.equal(await page.evaluate(() => window.studioFixture.inserts.at(-1).length), 2);
+  const ids = await page.evaluate(() =>
+    window.studioFixture.mobile
+      .filter((request) => request.action === "reply")
+      .map((request) => request.requestId),
+  );
+  assert.equal(ids.length, 3);
+  assert.notEqual(ids[0], ids[1], "A definitive generation failure can start a new request");
+  assert.equal(ids[1], ids[2], "Message write failure must reuse the previous generated reply");
   await page.close();
 });
 
@@ -317,7 +452,7 @@ test("a response finishing in another thread never inserts its messages into the
   await page.evaluate(() => window.studioApi.openConversation("a"));
   await page.evaluate(async () => {
     window.studioFixture.responseDelay = 80;
-    const reply = window.studioApi.askPal("Keep this in A", "Raquel", "a");
+    const reply = window.studioApi.askPal("Keep this in A", "raquel", "a");
     await window.studioApi.openConversation("b");
     await reply;
   });
@@ -327,6 +462,140 @@ test("a response finishing in another thread never inserts its messages into the
     await page.evaluate(() => window.studioFixture.messages.map((row) => row.conversation_id)),
     ["a", "a"],
   );
+  await page.close();
+});
+
+test("progress polling references the pending reply and clears after saving", async () => {
+  const page = await pageForTest();
+  await page.evaluate(() => window.studioApi.openConversation("a"));
+  await page.evaluate(() => {
+    window.studioFixture.deferReply = true;
+    window.pendingReply = window.studioApi.askPal("Research our topic", "raquel", "a");
+  });
+  await page.waitForFunction(
+    () => window.studioApi.activeReply?.progress === "Reading sources and checking what’s useful…",
+  );
+  const requests = await page.evaluate(() => window.studioFixture.mobile);
+  assert.equal(requests[0].action, "reply");
+  assert.equal(requests[1].action, "replyStatus");
+  assert.equal(requests[1].requestId, requests[0].requestId);
+  await page.evaluate(async () => {
+    window.studioFixture.finishReply();
+    await window.pendingReply;
+  });
+  await page.waitForFunction(
+    () => !window.studioApi.activeReply && window.studioApi.conversationMessages.length === 2,
+  );
+  await page.close();
+});
+
+test("the inbox groups open history, pages older messages and changes Pals without relabelling the source", async () => {
+  const page = await pageForTest();
+  await page.evaluate(async () => {
+    const { conversations, messages } = window.studioFixture;
+    const canonical = conversations[0];
+    conversations.push(
+      { ...canonical, id: "legacy", created_at: "2026-05-02" },
+      { ...canonical, id: "archived", archived: true },
+      { ...canonical, id: "custom", pal_profile_id: "custom-profile" },
+      { ...canonical, id: "outside", workspace_id: "another-business" },
+    );
+    for (let i = 0; i < 35; i++)
+      messages.push({
+        id: "message-" + i,
+        role: "user",
+        body: "Question " + i,
+        pal: "raquel",
+        metadata: {},
+        workspace_id: "workspace",
+        conversation_id: i % 2 === 0 ? "a" : "legacy",
+        created_at: new Date(Date.UTC(2026, 5, 1, 0, i)).toISOString(),
+      });
+    for (const id of ["archived", "custom", "outside", "b"])
+      messages.push({
+        ...messages.at(-1),
+        id: "other-" + id,
+        body: "Separate " + id,
+        conversation_id: id,
+        workspace_id: id === "outside" ? "another-business" : "workspace",
+      });
+    await window.studioApi.refresh();
+    window.showAssistant(true);
+  });
+  const chat = page.getByRole("link", { name: /^Raquel/ });
+  await chat.first().waitFor();
+  assert.equal(await chat.count(), 1);
+  await chat.click();
+  await page.waitForFunction(
+    () =>
+      window.studioApi.activeConversation?.id === "a" &&
+      window.studioApi.conversationMessages.length === 30,
+  );
+  await page.getByRole("button", { name: "Load earlier messages" }).click();
+  await page.waitForFunction(() => !window.studioApi.hasOlderMessages);
+  assert.deepEqual(
+    await page.evaluate(() => window.studioApi.conversationMessages.map((row) => row.id)),
+    Array.from({ length: 35 }, (_, index) => "message-" + index),
+  );
+  await page.getByRole("textbox", { name: "Message Raquel" }).fill("Keep this with Raquel");
+  await page.getByRole("button", { name: "Change Pal, currently Raquel" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Kiana/ }).click();
+  await page.waitForFunction(() => window.studioApi.activeConversation?.id === "b");
+  assert.equal(await page.getByRole("textbox", { name: "Message Kiana" }).inputValue(), "");
+  assert.deepEqual(
+    await page.evaluate(() => window.studioApi.conversationMessages.map((row) => row.id)),
+    ["other-b"],
+  );
+  assert.equal(
+    await page.evaluate(() => window.studioFixture.conversations.find((row) => row.id === "a").pal),
+    "raquel",
+  );
+  await page.getByRole("button", { name: "All Pal conversations" }).click();
+  await page.getByRole("button", { name: "Open chat with Raquel" }).click();
+  await page.waitForFunction(() => window.studioApi.activeConversation?.id === "a");
+  assert.equal(
+    await page.getByRole("textbox", { name: "Message Raquel" }).inputValue(),
+    "Keep this with Raquel",
+  );
+  assert.equal(await page.evaluate(() => window.studioFixture.conversations.length), 6);
+  await page.close();
+});
+
+test("calendar proposals stay editable and retry the same confirmed payload on reopen", async () => {
+  const page = await pageForTest();
+  await page.evaluate(() => window.showAssistant(true));
+  await page.getByRole("button", { name: "Open chat with Kiana" }).click();
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Plan a post").click();
+  await button("Use our latest discussion").click();
+  await button("Prepare with Kiana").click();
+  await page.getByRole("textbox", { name: "Title" }).fill("Edited plan");
+  await page.getByRole("combobox").selectOption("LinkedIn");
+  await page.getByLabel(/Planned date/).fill("2027-02-14T12:15");
+  assert.ok(await button("Add to calendar").isDisabled());
+  await page.getByRole("checkbox", { name: /Use this channel/ }).check();
+  await page.evaluate(() => {
+    window.studioFixture.actionPending = true;
+  });
+  await button("Add to calendar").click();
+  await button("Retry request").waitFor();
+  await button("Close").click();
+  await page.evaluate(() => {
+    window.studioFixture.actionPending = false;
+  });
+  await button("Plan a post").click();
+  await button("Retry request").click();
+  await page.getByText("Open planned date").waitFor();
+  const requests = await page.evaluate(() => window.studioFixture.mobile);
+  assert.deepEqual(
+    requests.map((row) => row.action),
+    ["preparePalAction", "applyPalAction", "applyPalAction"],
+  );
+  assert.equal(requests[1].conversationId, "b");
+  assert.equal(requests[1].proposal.title, "Edited plan");
+  assert.equal(requests[1].proposal.channel, "LinkedIn");
+  assert.notEqual(requests[0].requestId, requests[1].requestId);
+  assert.deepEqual(requests[1], requests[2]);
   await page.close();
 });
 
@@ -353,7 +622,13 @@ test("first send gets a resumable URL and a failed send preserves its draft and 
     window.studioFixture.responseError = true;
     window.showAssistant(true);
   });
-  const composer = page.getByRole("textbox");
+  await page.evaluate(() =>
+    window.studioRouter.navigate({
+      to: "/studio/conversations",
+      search: { prompt: "First question" },
+    }),
+  );
+  const composer = page.getByRole("textbox", { name: /Message / });
   await composer.fill("Keep my question ready to retry");
   await page.evaluate(() =>
     window.studioApi.setConversationDrafts((current) => ({
@@ -396,7 +671,7 @@ test("first send gets a resumable URL and a failed send preserves its draft and 
 test("new prompts reset conversation identity; archive moves the URL away from the archived thread", async () => {
   const page = await pageForTest();
   await page.evaluate(() => window.showAssistant(true));
-  await page.getByRole("textbox").waitFor();
+  await page.getByRole("heading", { name: "Conversations" }).waitFor();
   await page.evaluate(() =>
     window.studioRouter.navigate({
       to: "/studio/conversations/$conversationId",
@@ -650,5 +925,56 @@ test("workspace visits trigger one proactive feed check while ordinary refreshes
   assert.equal(await page.evaluate(() => window.studioFixture.feedRuns), 2);
   assert.equal(await page.evaluate(() => window.studioApi.feedGenerating), false);
   assert.equal(await page.evaluate(() => window.studioApi.feedGenerationError), null);
+  await page.close();
+});
+
+test("iPhone answers retain their byline, follow-ups and quotes across a mobile browser refresh", async () => {
+  const page = await pageForTest();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    window.studioFixture.messages.push({
+      id: "ios-1",
+      role: "assistant",
+      body: "Start with a garden tour.",
+      pal: "kiana",
+      workspace_id: "workspace",
+      conversation_id: "b",
+      created_at: "2026-06-15T12:00:00Z",
+      metadata: {
+        reply: "Start with a garden tour.",
+        author: { name: "Studio guide", pal: "kiana" },
+        followUps: ["What shots do I need?"],
+      },
+    });
+    window.showAssistant(true);
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open chat with Kiana").click();
+  await page.getByText("Studio guide", { exact: true }).waitFor();
+  assert.ok(await button("Talk out loud with Kiana").isVisible());
+  await button("Reply").click();
+  assert.ok(await button("Send message").isDisabled());
+  await button("What shots do I need?").click();
+  const composer = page.getByRole("textbox", { name: "Message Kiana" });
+  assert.equal((await composer.inputValue()).trim(), "What shots do I need?");
+  await page.waitForFunction(() =>
+    sessionStorage.getItem("studio.composers.v1:member:workspace")?.includes("What shots"),
+  );
+  await page.reload();
+  await page.waitForFunction(() => window.studioApi && !window.studioApi.loading);
+  await page.evaluate(() => window.showAssistant(true));
+  await button("Open chat with Kiana").click();
+  await button("Remove quoted message").click();
+  assert.equal((await composer.inputValue()).trim(), "What shots do I need?");
+  await button("Send message").click();
+  await page.waitForFunction(() => window.studioFixture.messages.length === 2);
+  assert.equal(
+    await page.evaluate(() => window.studioFixture.messages[0].body),
+    "What shots do I need?",
+  );
+  assert.equal(
+    await page.evaluate(() => sessionStorage.getItem("studio.composers.v1:member:workspace")),
+    null,
+  );
   await page.close();
 });

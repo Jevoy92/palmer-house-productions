@@ -1,129 +1,41 @@
-import { dailyStudioSelection } from "@/lib/studio-creative-tools";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  Bookmark,
-  ChevronLeft,
-  ChevronRight,
-  Mic,
-  Pause,
-  Play,
-  Sparkles,
-  Video,
-  X,
-} from "lucide-react";
+import { Bookmark, ChevronLeft, ClipboardCheck, Mic, Video, X, Undo2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { currentInspirations, type Inspiration } from "@/lib/studio-inspiration";
+import { shotListWithNewTask } from "@/lib/studio-daily-stories";
 import { palDirectory } from "@/lib/pal-directory";
 import { studioErrorMessage } from "@/lib/studio-error-message";
 import { useStudio } from "./StudioProvider";
-import { Cover, PostEditor, useExperience } from "./StudioInspiration";
-import { useStudioMotion } from "./studio-motion";
+import { Cover, PostEditor, StudioStoryStrip, useExperience } from "./StudioInspiration";
+import { StudioCameraPrep } from "./StudioCameraPrep";
 
-type Tool = "stories" | "swipe" | "recipes" | "prep";
-const tools: { id: Tool; title: string; detail: string; icon: typeof Sparkles }[] = [
-  {
-    id: "stories",
-    title: "Your daily three",
-    detail: "Three sparks from your Pals",
-    icon: Sparkles,
-  },
+const tools = [
   { id: "swipe", title: "Idea swipe", detail: "Keep what clicks", icon: Bookmark },
+  {
+    id: "checklist",
+    title: "Filming checklist",
+    detail: "Add and check off shots",
+    icon: ClipboardCheck,
+  },
   { id: "recipes", title: "Filming recipes", detail: "One shot at a time", icon: Video },
-  { id: "prep", title: "On-camera prep", detail: "Rehearse your next take", icon: Mic },
-];
+  { id: "prep", title: "On-camera prep", detail: "Settle in, rehearse or time a take", icon: Mic },
+] as const;
+type Tool = (typeof tools)[number];
 export function StudioCreativeTools() {
-  const { workspace } = useStudio();
-  return <CreativeTools key={workspace?.id || "none"} />;
+  const { workspace, session } = useStudio();
+  return <CreativeTools key={`${session?.user.id}:${workspace?.id}`} />;
 }
+
 function CreativeTools() {
-  const { snapshot, mutate } = useExperience();
-  const { reduceMotion } = useStudioMotion();
+  const { snapshot } = useExperience();
   const current = useMemo(() => currentInspirations(snapshot), [snapshot]);
   const [tool, setTool] = useState<Tool | null>(null);
-  const [deck, setDeck] = useState<Inspiration[]>([]);
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
   const [selected, setSelected] = useState<Inspiration | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [undo, setUndo] = useState<number | null>(null);
-  const drag = useRef<number | null>(null);
-  const active = useRef(true);
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-  const idea = deck[index];
-  function open(value: Tool) {
-    const date = new Date();
-    const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    setDeck(value === "stories" ? dailyStudioSelection(current, day) : current);
-    setTool(value);
-    setIndex(0);
-    setElapsed(0);
-    setSelected(null);
-    setError("");
-    setNotice("");
-    setUndo(null);
-    setPaused(false);
-  }
-  useEffect(() => {
-    if (tool !== "stories" || paused || selected || !idea || reduceMotion) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) setElapsed((v) => v + 0.1);
-    }, 100);
-    return () => clearInterval(timer);
-  }, [tool, paused, selected, idea, reduceMotion]);
-  useEffect(() => {
-    if (elapsed >= 12) {
-      setIndex((n) => n + 1);
-      setElapsed(0);
-    }
-  }, [elapsed]);
-  function skip() {
-    if (busy || !idea) return;
-    setUndo(index);
-    setIndex(index + 1);
-    setElapsed(0);
-    setNotice("");
-  }
-  async function keep() {
-    if (!idea || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const fresh = snapshot.ideas.find((item) => item.id === idea.id) || idea;
-      if (fresh.state !== "planned")
-        await mutate({
-          action: "save",
-          id: fresh.id,
-          expectedUpdatedAt: fresh.updated_at,
-          body: fresh.body,
-          checks: fresh.checks,
-          date: fresh.suggested_date,
-          publishAt: new Date(`${fresh.suggested_date}T12:00:00`).toISOString(),
-          planned: false,
-        });
-      if (fresh.vote !== 1)
-        await mutate({ action: "feedback", id: fresh.id, vote: 1, reason: "Kept in Idea Swipe" });
-      if (!active.current) return;
-      setIndex((n) => n + 1);
-      setUndo(null);
-      setNotice("Saved to My Ideas. Your Pal received your thumbs-up.");
-    } catch (error) {
-      if (active.current) setError(studioErrorMessage(error));
-    } finally {
-      if (active.current) setBusy(false);
-    }
-  }
   return (
-    <section className="my-8" aria-label="Creative toolkit">
+    <section className="my-8 min-w-0" aria-label="Creative toolkit">
+      <StudioStoryStrip />
       <div className="mb-4 flex items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-primary">
@@ -131,45 +43,40 @@ function CreativeTools() {
           </p>
           <h2 className="mt-2 text-2xl font-semibold">Make a little room for a good idea.</h2>
         </div>
-        <Link to="/studio/success" className="text-sm text-primary">
+        <Link to="/studio/success" className="whitespace-nowrap text-sm text-primary">
           My progress
         </Link>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {tools.map(({ id, title, detail, icon: Icon }) => (
+        {tools.map((item) => (
           <button
-            key={id}
-            onClick={() => open(id)}
+            key={item.id}
+            onClick={() => setTool(item)}
             className="rounded-2xl bg-muted/50 p-5 text-left transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary"
           >
-            <Icon className="mb-4 text-primary" size={24} />
-            <strong className="block text-sm">{title}</strong>
-            <span className="mt-1 block text-xs text-muted-foreground">{detail}</span>
+            <item.icon className="mb-4 text-primary" size={24} />
+            <strong className="block text-sm">{item.title}</strong>
+            <span className="mt-1 block text-xs text-muted-foreground">{item.detail}</span>
           </button>
         ))}
       </div>
       <Dialog
-        open={tool !== null}
+        open={!!tool}
         onOpenChange={(open) => {
-          if (!open && !busy) setTool(null);
+          if (!open) setTool(null);
         }}
       >
-        <DialogContent className="studio-tool-dialog max-h-[90dvh] max-w-2xl overflow-y-auto">
-          <DialogTitle>
-            {selected ? selected.body.title : tools.find((v) => v.id === tool)?.title}
-          </DialogTitle>
-          {selected ? (
-            <>
-              <Button variant="ghost" onClick={() => setSelected(null)}>
-                <ChevronLeft /> Back to ideas
-              </Button>
-              <PostEditor key={selected.id} idea={selected} />
-            </>
-          ) : tool === "prep" ? (
-            <CameraPrep />
-          ) : tool === "recipes" ? (
+        <DialogContent
+          className="studio-tool-dialog grid-cols-1 max-h-[90dvh] max-w-2xl overflow-y-auto"
+          aria-describedby={undefined}
+        >
+          <DialogTitle>{tool?.title}</DialogTitle>
+          {tool?.id === "prep" && <StudioCameraPrep />}
+          {tool?.id === "checklist" && <FilmingChecklist current={current} />}
+          {tool?.id === "swipe" && <IdeaSwipe ideas={current} open={setSelected} />}
+          {tool?.id === "recipes" && (
             <div className="space-y-6">
-              {deck.map((item) => (
+              {current.map((item) => (
                 <div key={item.id} className="space-y-4 rounded-2xl bg-muted/40 p-4">
                   <Cover idea={item} />
                   <p className="text-sm text-muted-foreground">
@@ -185,273 +92,345 @@ function CreativeTools() {
                   <Button onClick={() => setSelected(item)}>Open filming checklist</Button>
                 </div>
               ))}
-              {!deck.length && <p>Your saved Pal ideas will become filming recipes here.</p>}
-            </div>
-          ) : (
-            <div className="space-y-5">
-              {tool === "stories" && (
-                <div className="flex items-center gap-2">
-                  {deck.map((item, n) => (
-                    <progress
-                      key={item.id}
-                      max={12}
-                      value={n < index ? 12 : n === index ? elapsed : 0}
-                      className="h-1 w-full accent-primary"
-                      aria-label={`Idea ${n + 1}`}
-                    />
-                  ))}
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => setPaused(!paused)}
-                    aria-label={paused ? "Play stories" : "Pause stories"}
-                  >
-                    {paused ? <Play size={18} /> : <Pause size={18} />}
-                  </Button>
-                </div>
-              )}
-              {idea ? (
-                <>
-                  <div
-                    className="space-y-4"
-                    style={{ touchAction: "pan-y" }}
-                    onPointerDown={(event) => {
-                      drag.current = event.clientX;
-                      if (tool === "stories") setPaused(true);
-                    }}
-                    onPointerUp={(event) => {
-                      if (tool === "swipe" && drag.current !== null && !busy) {
-                        const delta = event.clientX - drag.current;
-                        if (delta > 100) void keep();
-                        else if (delta < -100) skip();
-                      }
-                      drag.current = null;
-                    }}
-                  >
-                    <Cover idea={idea} />
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={palDirectory[idea.pal].headshot}
-                        alt=""
-                        className="h-10 w-10 rounded-full"
-                      />
-                      <div>
-                        <strong>{palDirectory[idea.pal].name}</strong>
-                        <p className="text-xs text-muted-foreground">
-                          {idea.body.channel} · {idea.body.format}
-                        </p>
-                      </div>
-                    </div>
-                    <p className="text-lg font-semibold">{idea.body.hook}</p>
-                    <p className="text-sm text-muted-foreground">{idea.body.why}</p>
-                  </div>
-                  <div className="flex flex-wrap gap-3">
-                    {tool === "swipe" ? (
-                      <>
-                        <Button variant="outline" disabled={busy} onClick={skip}>
-                          <X size={16} /> Skip
-                        </Button>
-                        <Button disabled={busy} onClick={() => void keep()}>
-                          <Bookmark size={16} /> {busy ? "Saving…" : "Keep idea"}
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <Button
-                          variant="outline"
-                          disabled={index === 0}
-                          onClick={() => {
-                            setIndex(index - 1);
-                            setElapsed(0);
-                          }}
-                        >
-                          <ChevronLeft size={16} /> Previous
-                        </Button>
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            setIndex(index + 1);
-                            setElapsed(0);
-                          }}
-                        >
-                          Next <ChevronRight size={16} />
-                        </Button>
-                      </>
-                    )}
-                    <Button variant="ghost" onClick={() => setSelected(idea)}>
-                      Explore idea
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <div className="py-10 text-center">
-                  <Sparkles className="mx-auto mb-5 text-primary" />
-                  <h3 className="text-xl font-semibold">
-                    {deck.length ? "A few sparks. Make one yours." : "Your next spark starts here."}
-                  </h3>
-                  <p className="my-3 text-sm text-muted-foreground">
-                    Your saved ideas stay in My Ideas.
-                  </p>
-                  {deck.length > 0 && (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setIndex(0);
-                        setElapsed(0);
-                        setUndo(null);
-                      }}
-                    >
-                      Browse again
-                    </Button>
-                  )}
-                </div>
-              )}
-              {undo !== null && (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setIndex(undo);
-                    setUndo(null);
-                  }}
-                >
-                  Undo last skip
-                </Button>
-              )}
-              <p className="text-xs text-muted-foreground">
-                {tool === "swipe"
-                  ? "Keep saves your draft and records a thumbs-up. Skip leaves the idea available. Requesting a new AI idea uses credits."
-                  : "Three directions from your saved Studio ideas. Browsing uses no extra credits. Tap pause to take your time."}
-              </p>
-            </div>
-          )}
-          {notice && (
-            <p role="status" className="text-sm text-primary">
-              {notice}
-            </p>
-          )}
-          {error && (
-            <div role="alert" className="rounded-xl bg-destructive/10 p-4 text-sm">
-              {error}
-              <p className="mt-2">
-                Your idea stays available. Retry, or close this panel to return to your Studio.
-              </p>
+              {!current.length && <p>Your saved Pal ideas will become filming recipes here.</p>}
             </div>
           )}
         </DialogContent>
+        <Dialog
+          open={!!selected}
+          onOpenChange={(open) => {
+            if (!open) setSelected(null);
+          }}
+        >
+          <DialogContent className="studio-tool-dialog vi-dialog" aria-describedby={undefined}>
+            <DialogTitle className="sr-only">{selected?.body.title}</DialogTitle>
+            <button className="vi-back ml-4 mt-4" onClick={() => setSelected(null)}>
+              <ChevronLeft size={18} /> Back to {tool?.title}
+            </button>
+            {selected && (
+              <PostEditor
+                key={selected.id}
+                idea={snapshot.ideas.find((item) => item.id === selected.id) ?? selected}
+                initialStep={tool?.id === "recipes" ? 1 : 0}
+              />
+            )}
+          </DialogContent>
+        </Dialog>
       </Dialog>
     </section>
   );
 }
-function CameraPrep() {
-  const { reduceMotion } = useStudioMotion();
-  const [mode, setMode] = useState("settle");
-  const [running, setRunning] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-  const [card, setCard] = useState(0);
-  const started = useRef(0);
-  const base = useRef(0);
-  const points = [
-    "What is the one thing your viewer should remember?",
-    "Say your opening line to one person, not an audience.",
-    "Give one concrete example.",
-    "End with a simple next step.",
+
+function FilmingChecklist({ current }: { current: Inspiration[] }) {
+  const { snapshot, mutate, load } = useExperience();
+  const [target, setTarget] = useState("");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const ideas = [
+    ...current,
+    ...snapshot.ideas.filter(
+      (idea) => idea.state === "planned" && !current.some((item) => item.id === idea.id),
+    ),
   ];
-  useEffect(() => {
-    if (!running) return;
-    started.current = Date.now();
-    const timer = setInterval(
-      () => setSeconds(base.current + Math.floor((Date.now() - started.current) / 1000)),
-      250,
-    );
-    const visibility = () => {
-      if (document.hidden) {
-        base.current += Math.floor((Date.now() - started.current) / 1000);
-        setRunning(false);
-      }
-    };
-    document.addEventListener("visibilitychange", visibility);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", visibility);
-    };
-  }, [running]);
-  const toggle = () => {
-    if (running) base.current = seconds;
-    setRunning(!running);
-  };
+  const idea = target ? ideas.find((item) => item.id === target) : ideas[0];
+  async function save(
+    post: Inspiration,
+    changes: Pick<Inspiration, "checks" | "body">,
+    added = false,
+  ) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await mutate({
+        action: "save",
+        id: post.id,
+        expectedUpdatedAt: post.updated_at,
+        checks: changes.checks,
+        body: { ...changes.body, story: undefined },
+        date: post.suggested_date,
+        publishAt: new Date(`${post.suggested_date}T12:00:00`).toISOString(),
+        // Checking off a shot must never move a confirmed calendar entry.
+        planned: false,
+      });
+      if (added) setText("");
+    } catch (e) {
+      setError(studioErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!ideas.length) return <p>Your checklist will appear when your first idea is ready.</p>;
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        {[
-          ["settle", "Settle in"],
-          ["rehearse", "Rehearse"],
-          ["timer", "Time a take"],
-        ].map(([id, title]) => (
+    <div className="vi-studio vi-checklist">
+      <label>
+        Choose a post
+        <select
+          disabled={busy}
+          value={idea?.id || ""}
+          onChange={(e) => {
+            setTarget(e.target.value);
+            setText("");
+            setError("");
+          }}
+        >
+          {!idea && (
+            <option value="" disabled>
+              Choose a current idea
+            </option>
+          )}
+          {ideas.map((post) => (
+            <option key={post.id} value={post.id}>
+              {palDirectory[post.pal].name} · {post.body.title}
+            </option>
+          ))}
+        </select>
+      </label>
+      {idea ? (
+        <>
+          <p role="status">
+            {busy ? "Saving…" : `${idea.checks.length} of ${idea.body.shots.length} shots prepared`}
+          </p>
+          <progress
+            max={idea.body.shots.length}
+            value={idea.checks.length}
+            aria-label="Shots prepared"
+          />
+          <div className="vi-shots">
+            {idea.body.shots.map((shot, index) => {
+              const checked = idea.checks.includes(index);
+              return (
+                <label key={index}>
+                  <input
+                    type="checkbox"
+                    disabled={busy}
+                    checked={checked}
+                    onChange={() =>
+                      void save(idea, {
+                        body: idea.body,
+                        checks: checked
+                          ? idea.checks.filter((n) => n !== index)
+                          : [...idea.checks, index],
+                      })
+                    }
+                  />
+                  {shot}
+                </label>
+              );
+            })}
+          </div>
+          {idea.body.shots.length < 24 ? (
+            <form
+              className="flex flex-wrap gap-2 mt-5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (text.trim().length >= 5) void save(idea, shotListWithNewTask(idea, text), true);
+              }}
+            >
+              <input
+                className="flex-1"
+                placeholder="Add a shot…"
+                aria-label="New shot"
+                minLength={5}
+                maxLength={260}
+                disabled={busy}
+                value={text}
+                onChange={(e) => {
+                  setTarget(idea.id);
+                  setText(e.target.value);
+                }}
+              />
+              <Button disabled={busy || text.trim().length < 5}>Add shot</Button>
+            </form>
+          ) : (
+            <p>This post has reached its limit of 24 shots.</p>
+          )}
+        </>
+      ) : (
+        <p>That post changed. Choose another idea.</p>
+      )}
+      {error && (
+        <div role="alert">
+          {error}{" "}
           <Button
-            key={id}
-            variant={mode === id ? "default" : "outline"}
-            onClick={() => {
-              setMode(id);
-              setRunning(false);
-              setSeconds(0);
-              base.current = 0;
+            variant="outline"
+            onClick={() =>
+              void load()
+                .then(() => setError(""))
+                .catch((e) => setError(studioErrorMessage(e)))
+            }
+          >
+            Refresh checklist
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Choice = { id: string; prior: number; kept: boolean };
+function IdeaSwipe({ ideas, open }: { ideas: Inspiration[]; open: (post: Inspiration) => void }) {
+  const { mutate } = useExperience();
+  const [history, setHistory] = useState<Choice[]>([]);
+  const [quick, setQuick] = useState(false);
+  const [channel, setChannel] = useState("All");
+  const [lane, setLane] = useState("All");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const remaining = ideas.filter(
+    (idea) =>
+      !history.some((choice) => choice.id === idea.id) &&
+      (!quick || idea.body.minutes <= 15) &&
+      (channel === "All" || idea.body.channel === channel) &&
+      (lane === "All" || idea.body.lane === lane),
+  );
+  const idea = remaining[0];
+
+  async function choose(action: "pass" | "keep" | "develop") {
+    if (!idea || busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const kept = action !== "pass";
+    try {
+      if (kept && idea.vote !== 1) await mutate({ action: "feedback", id: idea.id, vote: 1 });
+      setHistory((previous) => [...previous, { id: idea.id, prior: idea.vote, kept }]);
+      if (kept) setNotice("Kept in My Ideas.");
+      if (action === "develop") open(idea);
+    } catch (e) {
+      setError(studioErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function undo() {
+    const last = history.at(-1);
+    if (busy || !last) return;
+    setBusy(true);
+    setError("");
+    try {
+      if (last.kept && last.prior !== 1)
+        await mutate({ action: "feedback", id: last.id, vote: last.prior });
+      setHistory((previous) => previous.slice(0, -1));
+      setNotice("Last choice undone.");
+    } catch (e) {
+      setError(studioErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="vi-swipe space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <select
+          aria-label="Channel"
+          value={channel}
+          onChange={(e) => setChannel(e.target.value)}
+          disabled={busy}
+        >
+          <option value="All">All channels</option>
+          {[...new Set(ideas.map((i) => i.body.channel))].map((option) => (
+            <option key={option}>{option}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Creative direction"
+          value={lane}
+          onChange={(e) => setLane(e.target.value)}
+          disabled={busy}
+        >
+          <option value="All">All directions</option>
+          {["spotlight", "reel", "evergreen", "system"].map((option) => (
+            <option key={option} value={option}>
+              {option[0].toUpperCase() + option.slice(1)}
+            </option>
+          ))}
+        </select>
+        <Button
+          variant={quick ? "default" : "outline"}
+          aria-pressed={quick}
+          disabled={busy}
+          onClick={() => setQuick(!quick)}
+        >
+          15 min or less
+        </Button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="flex flex-wrap justify-between items-center gap-2 text-sm">
+        <span role="status">
+          {notice} {remaining.length} left
+        </span>
+        <Button variant="ghost" disabled={busy || !history.length} onClick={() => void undo()}>
+          <Undo2 /> Undo last choice
+        </Button>
+      </div>
+      {idea ? (
+        <>
+          <div
+            className="vi-swipe-cover"
+            onPointerDown={(event) => {
+              if (!event.isPrimary || event.button || busy) return;
+              drag.current = { x: event.clientX, y: event.clientY };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerCancel={() => {
+              drag.current = null;
+            }}
+            onPointerUp={(event) => {
+              if (!drag.current) return;
+              const dx = event.clientX - drag.current.x,
+                dy = event.clientY - drag.current.y;
+              drag.current = null;
+              if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 70)
+                void choose(dx > 0 ? "keep" : "pass");
+              else if (dy < -70 && Math.abs(dy) > Math.abs(dx)) void choose("develop");
             }}
           >
-            {title}
-          </Button>
-        ))}
-      </div>
-      {mode === "rehearse" ? (
-        <div className="rounded-3xl bg-primary/10 p-8 text-center">
-          <p className="text-xs font-bold tracking-widest text-primary">
-            TALKING POINT {card + 1} / 4
+            <Cover idea={idea} wide />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Swipe right to keep, left to pass or up to develop.
           </p>
-          <p className="my-10 text-2xl font-semibold">{points[card]}</p>
-          <Button variant="outline" onClick={() => setCard((card + 1) % points.length)}>
-            Next point
-          </Button>
-          <p className="mt-5 text-xs text-muted-foreground">
-            Say it in your own words. This rehearsal isn’t recorded.
-          </p>
-        </div>
-      ) : (
-        <div className="py-8 text-center">
-          {mode === "settle" ? (
-            <div
-              className="mx-auto flex h-52 w-52 items-center justify-center rounded-full bg-primary/10 text-xl font-semibold text-primary"
-              style={{
-                transform:
-                  !reduceMotion && running && seconds % 10 < 5 ? "scale(1.1)" : "scale(.9)",
-                transition: reduceMotion ? "none" : "transform 5s ease-in-out",
-              }}
-            >
-              {running ? (seconds % 10 < 5 ? "Breathe in" : "Breathe out") : "A moment for you"}
-            </div>
-          ) : (
-            <p className="font-mono text-6xl tabular-nums">
-              {String(Math.floor(seconds / 60)).padStart(2, "0")}:
-              {String(seconds % 60).padStart(2, "0")}
-            </p>
-          )}
-          <div className="my-8 flex justify-center gap-3">
-            <Button onClick={toggle}>{running ? "Pause" : "Start"}</Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setRunning(false);
-                setSeconds(0);
-                base.current = 0;
-              }}
-            >
-              Reset
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" disabled={busy} onClick={() => void choose("pass")}>
+              <X /> Pass
+            </Button>
+            <Button disabled={busy} onClick={() => void choose("keep")}>
+              <Bookmark /> Keep idea
+            </Button>
+            <Button variant="outline" disabled={busy} onClick={() => void choose("develop")}>
+              Keep and develop
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => open(idea)}>
+              Explore idea
             </Button>
           </div>
-          <p className="text-sm text-muted-foreground">
-            {mode === "settle"
-              ? "Breathe at a comfortable pace. Skip whenever you’re ready."
-              : "A rehearsal timer only. Open your camera when you’re ready to record."}
+          <p className="text-sm">
+            {palDirectory[idea.pal].name} · {idea.body.minutes} min to make
           </p>
-        </div>
+          <p className="font-semibold">{idea.body.hook}</p>
+          <p className="text-sm text-muted-foreground">{idea.body.why}</p>
+        </>
+      ) : ideas.length ? (
+        <>
+          <p>No more ideas match these filters. Your kept ideas are in My Ideas.</p>
+          <Button
+            onClick={() => {
+              setChannel("All");
+              setQuick(false);
+              setLane("All");
+              setHistory([]);
+              setNotice("");
+            }}
+          >
+            Browse all ideas
+          </Button>
+        </>
+      ) : (
+        <p>When your Pals finish preparing ideas, you can browse them here.</p>
       )}
     </div>
   );

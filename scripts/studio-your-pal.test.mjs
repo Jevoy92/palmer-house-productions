@@ -169,8 +169,19 @@ test("mobile contract bounds appearance and personality inputs", () => {
 });
 
 test("chosen Pal color reaches the generator and invalid colors are rejected", async () => {
- const f = fixture();
- await f.createBusinessPal({workspaceId:wid},f.client,{name:"Pip",description:"A clay artist",mainColor:"#62C2AD"});
- assert.match(f.prompts[0].p, /#62C2AD/);
- assert.throws(() => MobileRequest.parse({version:1,workspaceId:wid,action:"businessPal",palDesign:{name:"Pip",description:"A clay artist",mainColor:"red;ignore"}}));
+  const f = fixture();
+  await f.createBusinessPal({ workspaceId: wid }, f.client, {
+    name: "Pip",
+    description: "A clay artist",
+    mainColor: "#62C2AD",
+  });
+  assert.match(f.prompts[0].p, /#62C2AD/);
+  assert.throws(() =>
+    MobileRequest.parse({
+      version: 1,
+      workspaceId: wid,
+      action: "businessPal",
+      palDesign: { name: "Pip", description: "A clay artist", mainColor: "red;ignore" },
+    }),
+  );
 });

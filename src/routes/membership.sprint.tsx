@@ -26,13 +26,13 @@ function SprintPage() {
           steps={[
             {
               title: "Introduce your business",
-              body: "Add your audience, voice, and references to Brand DNA. Give your Pal something specific to work with.",
+              body: "Start with your business name or website. Review the public research, add what you know, and save your brand details.",
               glyph: "bulb",
               lane: "spotlight",
             },
             {
               title: "Try one useful draft",
-              body: "Ask for a post, a script outline, or a few directions. Review the credit cost before generating and choose what helps you most.",
+              body: "Browse My Ideas or open a conversation with a Pal. Pick one customer question and turn it into a post or a short script.",
               glyph: "chat",
               lane: "reel",
             },
@@ -44,7 +44,7 @@ function SprintPage() {
             },
             {
               title: "Choose what comes next",
-              body: "Plan a date in your Calendar, develop another idea, or bring your script to the Palmer House team for preparation or production help.",
+              body: "Choose a channel and date for your post. Review the details before adding it to your Calendar. You publish it yourself.",
               glyph: "calendar",
               lane: "evergreen",
             },
@@ -74,7 +74,7 @@ function SprintPage() {
           <Card
             glyph="layers"
             title={`${studioCreditOperations.campaign.credits} credits per campaign`}
-            body="Generate a set of related written drafts. A campaign uses the full trial allowance; other conversations and generated images use their own credits."
+            body={`Generate a set of related written drafts. A complete campaign uses ${studioCreditOperations.campaign.credits} of your ${studioCreditAllowance.trial} trial credits. Pal replies and images use separate credits.`}
             lane="system"
           />
         </CardGrid>

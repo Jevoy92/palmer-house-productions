@@ -1,3 +1,4 @@
+import type { StudioPalProfile } from "./studio-recovery";
 import kareemAvatar from "@/assets/pal-avatars/kareem.png";
 import kianaAvatar from "@/assets/pal-avatars/kiana.png";
 import ryderAvatar from "@/assets/pal-avatars/ryder.png";
@@ -274,3 +275,18 @@ export function resolvePalName(value?: string | null): PalName {
 }
 
 export const palList = Object.values(palDirectory);
+
+export function profileGuide(profile: StudioPalProfile) {
+  const base = palDirectory[profile.base_pal];
+  return {
+    ...base,
+    name: profile.name,
+    avatar: profile.avatar_url || base.avatar,
+    headshot: profile.avatar_url || base.headshot,
+    role: "Your creative Pal",
+    color: profile.accent_color || base.color,
+    soft: profile.accent_color
+      ? `color-mix(in srgb, ${profile.accent_color} 30%, var(--studio-surface))`
+      : base.soft,
+  };
+}

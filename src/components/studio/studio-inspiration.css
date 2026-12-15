@@ -961,3 +961,81 @@
 [data-studio-motion="reduce"] .vi-author img {
   animation: none;
 }
+
+.vi-idea-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+.vi-idea-options label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.vi-idea-options select,
+.vi-swipe select,
+.vi-checklist select,
+.vi-checklist form input {
+  background: var(--muted);
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  border-radius: 10px;
+  min-height: 40px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14px;
+}
+.vi-idea-options input {
+  accent-color: var(--primary);
+}
+.vi-swipe-cover {
+  touch-action: none;
+  user-select: none;
+}
+.vi-swipe-cover img {
+  pointer-events: none;
+}
+.vi-checklist,
+.vi-swipe {
+  min-width: 0;
+  width: 100%;
+}
+.vi-checklist select {
+  display: block;
+  width: 100%;
+  margin: 8px 0 16px;
+}
+.vi-checklist progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--primary);
+}
+.vi-checklist [role="status"] {
+  font-size: 14px;
+}
+.vi-overlay {
+  overflow-wrap: anywhere;
+}
+.vi-overlay h2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.vi-art.wide {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 210px;
+}
+.vi-author strong,
+.vi-campaign-body h2,
+.vi-followup strong {
+  overflow-wrap: anywhere;
+}
+.vi-crew {
+  flex-wrap: wrap;
+}

@@ -192,6 +192,7 @@ function FixtureProvider({
   onState: (state: FixtureState) => void;
 }) {
   const empty = state === "empty";
+  const [created, setCreated] = useState(false);
   const [busy, setBusy] = useState(false);
   const [brand, setBrand] = useState(f.brand);
   const [profile, setProfile] = useState(f.profile);
@@ -272,6 +273,9 @@ function FixtureProvider({
         ],
   );
   const value: ContextValue = {
+    businesses:
+      state === "onboarding" && !created ? [] : [{ id: f.workspaceId, name: f.workspace.name }],
+    switchBusiness: async () => {},
     workspaceMemories,
     legacyMemory: {},
     memoryLoading: false,
@@ -330,7 +334,7 @@ function FixtureProvider({
     busy,
     session: state === "signed-out" ? null : sampleSession,
     user: state === "signed-out" ? null : sampleUser,
-    workspace: state === "onboarding" ? null : f.workspace,
+    workspace: state === "onboarding" && !created ? null : f.workspace,
     profile,
     brand,
     settings,
@@ -671,9 +675,19 @@ function FixtureProvider({
       toast.info("Preview only: no email was sent.");
     },
     signOut: async () => onState("signed-out"),
-    createWorkspace: async () => {
+    createWorkspace: async (name) => {
       await complete();
-      onState("populated");
+      setBrand({
+        ...f.brand,
+        business_name: name,
+        description: "",
+        website: "",
+        primary_audience: "",
+        brand_details: {
+          onboarding_research: { query: name, status: "pending", requestId: crypto.randomUUID() },
+        },
+      });
+      setCreated(true);
     },
     saveProfile: async (update) => {
       await complete();
@@ -681,7 +695,9 @@ function FixtureProvider({
     },
     saveBrand: async (update) => {
       await complete();
-      setBrand((current) => ({ ...current, ...update }));
+      const next = { ...brand, ...update, updated_at: new Date().toISOString() };
+      setBrand(next);
+      return next;
     },
     saveSettings: async (update) => {
       await complete();
@@ -775,10 +791,22 @@ function FixtureProvider({
       );
       return f.reply;
     },
-    startConversation: async (pal, title) => {
+    startConversation: async (pal, title, profileId) => {
+      const existing = conversations.find(
+        (row) =>
+          !row.archived && row.pal === pal && (row.pal_profile_id || undefined) === profileId,
+      );
+      if (existing) return existing.id;
       const id = localId();
       setConversations((current) => [
-        { ...f.conversations[0], id, title: title || "New conversation", pal, message_count: 0 },
+        {
+          ...f.conversations[0],
+          id,
+          pal_profile_id: profileId || null,
+          title: title || "New conversation",
+          pal,
+          message_count: 0,
+        },
         ...current,
       ]);
       setActiveId(id);
@@ -807,10 +835,6 @@ function FixtureProvider({
     archiveConversation: async (id, archived = true) =>
       setConversations((current) =>
         current.map((item) => (item.id === id ? { ...item, archived } : item)),
-      ),
-    setConversationPal: async (id, pal) =>
-      setConversations((current) =>
-        current.map((item) => (item.id === id ? { ...item, pal } : item)),
       ),
     updateVideoProgress: async (itemKey, status, campaignId) => {
       await complete();

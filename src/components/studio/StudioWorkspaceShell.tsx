@@ -1,3 +1,4 @@
+import { palInbox } from "@/lib/studio-pal-inbox";
 import { StudioBrandBadge } from "./StudioBrandIdentity";
 import { Link, useNavigate } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -73,7 +74,7 @@ function Navigation({ view, close }: { view: StudioView; close?: () => void }) {
         }}
       >
         <Plus size={18} />
-        New conversation
+        Talk to a Pal
       </Link>
       <nav aria-label="Studio navigation">
         <div className="studio-nav-items">
@@ -81,6 +82,7 @@ function Navigation({ view, close }: { view: StudioView; close?: () => void }) {
             <Link
               key={item.view}
               to={item.to}
+              activeOptions={{ exact: true }}
               className="studio-nav-item"
               aria-current={active(view, item.view) ? "page" : undefined}
               onClick={close}
@@ -96,6 +98,7 @@ function Navigation({ view, close }: { view: StudioView; close?: () => void }) {
             <Link
               key={item.view}
               to={item.to}
+              activeOptions={{ exact: true }}
               className="studio-nav-item"
               aria-current={active(view, item.view) ? "page" : undefined}
               onClick={close}
@@ -108,8 +111,7 @@ function Navigation({ view, close }: { view: StudioView; close?: () => void }) {
       </nav>
       <div className="studio-recent-chats">
         <p className="studio-nav-group">Recent chats</p>
-        {conversations
-          .filter((c) => !c.archived)
+        {palInbox(conversations)
           .slice(0, 3)
           .map((c) => (
             <Link
@@ -351,6 +353,7 @@ export function StudioWorkspaceShell({
           <Link
             key={item.view}
             to={item.to}
+            activeOptions={{ exact: true }}
             aria-current={active(view, item.view) ? "page" : undefined}
           >
             <item.icon size={22} strokeWidth={1.65} />

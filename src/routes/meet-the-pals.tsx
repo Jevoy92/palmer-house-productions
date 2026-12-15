@@ -54,7 +54,8 @@ function MeetThePals() {
           ))}
         </div>
         <p className="mt-5 text-sm text-muted-foreground">
-          These introductions show each Pal’s style. Choose or create your own Pal inside Studio.
+          Prefer to create your own? Open Your Pal in Studio to choose a name, color, and
+          personality. Upload artwork or generate a look, then describe what you’d like to change.
         </p>
       </Section>
 
@@ -64,13 +65,13 @@ function MeetThePals() {
             lane="spotlight"
             glyph="chat"
             title="A voice that suits you"
-            body="Warm and curious, quick and direct, or calm and methodical. Switch Pals when you want another perspective."
+            body="Each Pal has a separate conversation. Try another perspective, then return to your original chat whenever you’re ready."
           />
           <Card
             lane="system"
             glyph="library"
             title="The same shared context"
-            body="Pals use your workspace’s Brand DNA, saved ideas, and project context. You can review and edit the shared memory."
+            body="Your Pals can use your brand details, saved memories, and relevant excerpts from other chats in this workspace. You can edit shared memory in Settings."
           />
           <Card
             lane="evergreen"

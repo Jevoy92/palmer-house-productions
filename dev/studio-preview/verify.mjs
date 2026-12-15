@@ -197,9 +197,8 @@ try {
   });
   for (const outcome of ["success", "error"]) {
     await check(`pal-custom-portrait-${outcome}`, async () => {
-      await go("assistant", "populated", outcome);
-      await page.getByRole("button", { name: "Change Pal, currently Kiana", exact: true }).click();
-      await page.getByRole("button", { name: "Create a Pal", exact: true }).click();
+      await go("settings", "populated", outcome);
+      await page.getByRole("button", { name: "Create a separate Pal", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "Create your Pal", exact: true });
       await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Maya");
       await dialog
@@ -239,8 +238,12 @@ try {
           generatedSrc,
           "Saved portrait changed from the generated result",
         );
-        assert.match(await page.locator(".studio-pal-welcome h2").innerText(), /I’m Maya/);
-        assert.match(await page.locator(".studio-chat-author").first().innerText(), /Kiana/);
+        assert.match(await page.locator(".studio-pal-welcome").innerText(), /Maya/);
+        assert.equal(
+          await page.locator(".studio-chat-author").filter({ hasText: "Kiana" }).count(),
+          0,
+          "Prior Pal messages leaked into a new custom conversation",
+        );
         await shot("pal-custom-arrival");
       }
     });
@@ -260,7 +263,118 @@ try {
       await focused(trigger);
     });
   }
+  await check("brand-document-local-review", async () => {
+    const { PDFDocument } = await import("pdf-lib");
+    const sample = await PDFDocument.create();
+    sample.addPage().drawText("Sample Studio https://example.org/private?token=discard");
+    await go("brand");
+    await page.getByRole("button", { name: "Review brand setup" }).click();
+    const description = page.getByRole("textbox", { name: "What you do" });
+    const clue = page.getByLabel("Website, handle or business and city");
+    const original = await description.inputValue();
+    const originalClue = await clue.inputValue();
+    const posts = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST") posts.push(request.url());
+    });
+    await page.getByLabel("Choose a brand document").setInputFiles({
+      name: "sample.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from(await sample.save()),
+    });
+    const review = page.getByLabel("Review the first 1,500 characters");
+    await review.waitFor();
+    assert.match(await review.inputValue(), /Sample Studio/);
+    assert.equal(await description.inputValue(), original);
+    assert.equal(await clue.inputValue(), originalClue);
+    await page
+      .getByRole("button", { name: "Use https://example.org for research", exact: true })
+      .click();
+    assert.equal(await clue.inputValue(), "https://example.org");
+    await review.fill("Sample Studio creates useful examples.");
+    await page.getByRole("button", { name: "Use as description" }).click();
+    assert.equal(await description.inputValue(), "Sample Studio creates useful examples.");
+    assert.equal(
+      await page.evaluate(() => JSON.stringify(localStorage).includes("token=discard")),
+      false,
+    );
+    assert.deepEqual(posts, []);
+    await shot("brand-document");
+  });
   // The former setup drawer is replaced by the Pal picker and custom Pal drawer.
+  for (const width of [390, 1440]) {
+    await check(`your-pal-preview-and-save-${width}`, async () => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      const calls = [];
+      await page.route("**/api/studio/mobile", async (route) => {
+        const body = route.request().postDataJSON();
+        if (!["businessPal", "saveBusinessPal"].includes(body.action)) return route.continue();
+        calls.push(body);
+        if (calls.length === 1)
+          return route.fulfill({
+            status: 409,
+            json: { error: "Preview is still being confirmed." },
+          });
+        if (body.action === "saveBusinessPal")
+          return route.fulfill({
+            json: {
+              profileId: "00000000-0000-4000-8000-000000000011",
+              updatedAt: "2026-09-28T16:00:00Z",
+            },
+          });
+        return route.fulfill({
+          json: { storagePath: `${body.workspaceId}/pals/sample-${calls.length}.png`, url: "" },
+        });
+      });
+      await go("settings");
+      const open = page.getByRole("button", { name: "Create Your Pal", exact: true });
+      await open.click();
+      const dialog = page.getByRole("dialog", { name: "Your Pal", exact: true });
+      const button = (name) => dialog.getByRole("button", { name, exact: true });
+      await button("Scout").click();
+      await button("Choose color #62C2AD").click();
+      await button("Use my business as inspiration").click();
+      await button("Illustrated").click();
+      await button("Create a look").click();
+      await dialog.getByRole("alert").waitFor();
+      await page.reload({ waitUntil: "networkidle" });
+      await open.click();
+      assert.equal(await dialog.getByLabel("Name", { exact: true }).inputValue(), "Scout");
+      await button("Create a look").click();
+      await button("Enlarge Pal preview").waitFor();
+      assert.equal(calls[1].requestId, calls[0].requestId);
+      assert.match(calls[1].palDesign.description, /Illustrated/);
+      await dialog.getByLabel("What would you like to change?").fill("Add blue glasses.");
+      await button("Update preview").click();
+      await button("Choose look 2").click();
+      assert.equal(calls[2].palDesign.referencePath, `${calls[0].workspaceId}/pals/sample-2.png`);
+      assert.notEqual(calls[2].requestId, calls[1].requestId);
+      await dialog.locator(".your-pal-scroll").evaluate((el) => (el.scrollTop = 0));
+      assert.equal(
+        await dialog.locator(".your-pal-scroll").evaluate((el) => el.scrollWidth > el.clientWidth),
+        false,
+      );
+      await shot("your-pal");
+      await dialog.getByLabel("What would you like to change?").fill("Unapplied direction");
+      page.once("dialog", (event) => event.dismiss());
+      await button("Save").click();
+      assert.equal(calls.length, 3);
+      page.once("dialog", (event) => event.accept());
+      await button("Save").click();
+      await dialog.waitFor({ state: "hidden" });
+      assert.equal(calls.length, 4);
+      assert.equal(calls[3].action, "saveBusinessPal");
+      assert.equal(calls[3].palDesign.path, calls[2].palDesign.referencePath);
+      assert.equal(calls[3].palDesign.description, calls[1].palDesign.description);
+      assert.equal(calls[3].palDesign.mainColor, "#62C2AD");
+      assert.equal(
+        await page.evaluate(() =>
+          Object.keys(localStorage).some((key) => key.startsWith("studio:your-pal:")),
+        ),
+        false,
+      );
+    });
+  }
   await check("custom-pal-focus", async () => {
     await go("assistant");
     const trigger = page.getByRole("button", { name: "Change Pal, currently Kiana", exact: true });
@@ -270,8 +384,8 @@ try {
     await closeDialog(picker);
     await focused(trigger);
     await trigger.click();
-    await picker.getByRole("button", { name: "Create a Pal", exact: true }).click();
-    const custom = page.getByRole("dialog", { name: "Create your Pal", exact: true });
+    await picker.getByRole("button", { name: "Your Pal", exact: true }).click();
+    const custom = page.getByRole("dialog", { name: "Your Pal", exact: true });
     await focusInside(custom);
     await shot("custom-pal-focus");
     await closeDialog(custom);
@@ -385,9 +499,8 @@ try {
     await shot("support-error");
   });
   await check("chat-custom-pal-authorship", async () => {
-    await go("assistant");
-    await page.getByRole("button", { name: "Change Pal, currently Kiana", exact: true }).click();
-    await page.getByRole("button", { name: "Create a Pal", exact: true }).click();
+    await go("settings");
+    await page.getByRole("button", { name: "Create a separate Pal", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Create your Pal", exact: true });
     await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Maya");
     await dialog
@@ -396,7 +509,11 @@ try {
     await dialog.getByRole("button", { name: "Meet your Pal", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     await page.getByRole("textbox", { name: "Message Maya", exact: true }).waitFor();
-    assert.match(await page.locator(".studio-chat-author").first().innerText(), /Kiana/);
+    assert.equal(
+      await page.locator(".studio-chat-author").filter({ hasText: "Kiana" }).count(),
+      0,
+      "Prior Pal messages leaked into a new custom conversation",
+    );
     await page.getByRole("button", { name: "Change Pal, currently Maya", exact: true }).click();
     assert.equal(
       await page

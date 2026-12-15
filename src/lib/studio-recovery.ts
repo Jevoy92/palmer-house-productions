@@ -21,6 +21,7 @@ export type StudioPalProfile = {
   personality: string;
   avatar_path: string | null;
   avatar_url?: string | null;
+  accent_color?: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;

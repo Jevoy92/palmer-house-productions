@@ -119,7 +119,10 @@ export async function handleMobileStudio(request: Request) {
     }
     input = validateMobileAction(MobileRequest.parse(raw));
   } catch (error) {
-    const message = error instanceof Error && error.name === "Error" ? error.message : "Check your request and try again.";
+    const message =
+      error instanceof Error && error.name === "Error"
+        ? error.message
+        : "Check your request and try again.";
     return Response.json({ error: message }, { status: 400 });
   }
   const auth = { accessToken, workspaceId: input.workspaceId };

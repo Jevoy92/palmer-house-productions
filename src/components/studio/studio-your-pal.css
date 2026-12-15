@@ -1,0 +1,285 @@
+.your-pal-summary .vi-business-pal-preview {
+  border: 2px solid;
+  color: var(--studio-accent);
+  background: var(--studio-soft);
+}
+.your-pal-summary .vi-business-pal-preview img {
+  object-fit: contain;
+  border-radius: 0;
+  max-height: 240px;
+}
+.your-pal-summary h2,
+.your-pal-zoom h2,
+.your-pal strong {
+  overflow-wrap: anywhere;
+}
+.your-pal-summary .vi-business-pal-copy button {
+  margin: 16px 8px 0 0;
+}
+.studio-app.your-pal,
+.studio-app.your-pal-zoom {
+  width: min(920px, calc(100vw - 32px));
+  max-width: 100%;
+  max-height: calc(100dvh - 32px);
+  border-color: var(--studio-border);
+  background: var(--studio-surface);
+  border-radius: 24px;
+}
+.studio-app.your-pal {
+  padding: 0;
+  gap: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  font-size: 14px;
+}
+.your-pal > header {
+  border-bottom: 1px solid var(--studio-border);
+  padding: 18px 56px 16px 24px;
+}
+.your-pal > header h2 {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+}
+.your-pal p {
+  font-size: 13px;
+  line-height: 1.45;
+  margin-top: 6px;
+  color: var(--studio-muted);
+}
+.your-pal-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 24px;
+}
+.your-pal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 26px;
+  align-items: start;
+  min-width: 0;
+}
+.your-pal-art,
+.your-pal-fields {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.your-pal-art {
+  position: sticky;
+  top: 0;
+}
+.your-pal-preview {
+  height: clamp(220px, 35vh, 390px);
+  border-radius: 18px;
+  background: var(--studio-soft);
+  border: 2px solid;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  grid-template-rows: minmax(0, 1fr);
+}
+.your-pal-preview > div {
+  max-width: 250px;
+  padding: 16px;
+}
+.your-pal-preview strong {
+  display: block;
+  font-size: 20px;
+  letter-spacing: -0.025em;
+}
+.your-pal-preview > div svg {
+  margin: 0 auto 12px;
+  color: var(--studio-accent);
+}
+.your-pal-preview button {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  padding: 12px;
+}
+.your-pal-preview button svg {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+.your-pal img,
+.your-pal-zoom img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.your-pal-zoom img {
+  max-height: calc(100dvh - 150px);
+}
+.your-pal-looks,
+.your-pal-chips,
+.your-pal-colors {
+  display: flex;
+  gap: 7px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.your-pal-looks {
+  padding: 4px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.your-pal-looks button {
+  position: relative;
+  flex: none;
+  width: 66px;
+  height: 76px;
+  border-radius: 14px;
+  background: var(--studio-soft);
+  padding: 4px;
+}
+.your-pal-looks svg {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  background: var(--studio-accent);
+  color: var(--studio-action-text);
+  border-radius: 50%;
+}
+.your-pal label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.your-pal label input,
+.your-pal textarea {
+  min-width: 0;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--studio-soft);
+  color: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  border: 1px solid var(--studio-border);
+  border-radius: 12px;
+  resize: vertical;
+}
+.your-pal summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 12px 0;
+  border-top: 1px solid var(--studio-border);
+}
+.your-pal-chips button {
+  background: var(--studio-soft);
+  border: 1px solid transparent;
+  font-size: 12px;
+  border-radius: 30px;
+  padding: 7px 11px;
+}
+.your-pal-chips button[aria-pressed="true"] {
+  border-color: var(--studio-accent);
+  color: var(--studio-accent);
+  background: var(--studio-accent-soft);
+}
+.your-pal-colors button,
+.your-pal-colors input {
+  width: 34px;
+  height: 34px;
+  cursor: pointer;
+  border-radius: 50%;
+}
+.your-pal-colors input {
+  border-radius: 6px;
+}
+.your-pal-colors button[aria-pressed="true"],
+.your-pal-looks button[aria-pressed="true"] {
+  outline: 2px solid var(--studio-text);
+  outline-offset: 2px;
+}
+.your-pal .your-pal-inspiration {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--studio-accent);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 12px 0;
+}
+.your-pal .secondary-action {
+  width: 100%;
+  justify-content: center;
+}
+.your-pal footer {
+  border-top: 1px solid var(--studio-border);
+  padding: 14px 24px;
+  max-height: 35dvh;
+  overflow-y: auto;
+}
+.your-pal footer > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.your-pal footer .secondary-action {
+  width: auto;
+}
+.your-pal button:disabled {
+  opacity: 0.5;
+}
+.your-pal footer p {
+  margin: 0 0 10px;
+  color: var(--studio-text);
+}
+.your-pal footer p button {
+  text-decoration: underline;
+  color: var(--studio-accent);
+}
+.your-pal-reset {
+  margin-right: auto;
+  font-size: 13px;
+  min-height: 42px;
+}
+@media (max-width: 700px) {
+  .studio-app.your-pal {
+    width: 100%;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .your-pal-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .your-pal-art {
+    position: static;
+    gap: 12px;
+  }
+  .your-pal-preview {
+    height: 215px;
+  }
+  .your-pal-scroll {
+    padding: 16px;
+  }
+  .your-pal > header {
+    padding: 16px 52px 14px 16px;
+  }
+  .your-pal footer {
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  }
+  .your-pal label input,
+  .your-pal textarea {
+    font-size: 16px;
+  }
+  .your-pal footer .secondary-action,
+  .your-pal footer .primary-action {
+    padding-inline: 12px;
+  }
+  .your-pal-chips button {
+    min-height: 39px;
+  }
+}
+@media (max-height: 680px) {
+  .your-pal-art {
+    position: static;
+  }
+}

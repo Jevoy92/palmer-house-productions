@@ -1,3 +1,8 @@
+import { StudioQuestEntry } from "./StudioQuestEntry";
+import { brandReady, businessWebsite, setupPending } from "@/lib/studio-brand-setup";
+import { StudioBrandImport } from "./StudioBrandImport";
+import { StudioPalInbox } from "./StudioPalInbox";
+import { currentInspirations } from "@/lib/studio-inspiration";
 import { campaignCover, attachedCampaignVisual } from "@/lib/studio-campaign-visual";
 import { StudioCreativeTools } from "./StudioCreativeTools";
 import { StudioOnboardingResearch } from "./StudioOnboardingResearch";
@@ -6,6 +11,7 @@ import { StudioSettingsOverview } from "./StudioBusinessPal";
 import { StudioBrandIdentity } from "./StudioBrandIdentity";
 import {
   StudioInspirationProvider,
+  useExperience,
   StudioVisualIdeas,
   StudioVisualCampaigns,
   StudioVisualCampaign,
@@ -40,7 +46,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { StudioCalendarEditor } from "./StudioCalendarEditor";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { StudioCopyButton, StudioAssetEditor } from "./StudioAssetActions";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import {
   Archive,
@@ -302,6 +308,7 @@ function StudioGate({
   workTab?: WorkTab;
 }) {
   const studio = useStudio();
+  const [review, setReview] = useState(false);
   if (studio.loading) return <StudioLoading />;
   if (studio.loadError)
     return (
@@ -320,17 +327,37 @@ function StudioGate({
       </main>
     );
   if (!studio.session) return <AuthExperience />;
+  if (!studio.workspace && studio.businesses?.length)
+    return (
+      <main className="mx-auto max-w-lg space-y-6 px-5 py-16">
+        <StudioMark />
+        <BusinessChooser />
+        <button className="secondary-action" onClick={() => void studio.signOut()}>
+          Sign out
+        </button>
+      </main>
+    );
   if (!studio.workspace) return <Onboarding />;
+  const setup = review || setupPending(studio.brand);
+  const resume =
+    ["home", "ideas", "calendar", "brand"].includes(view) &&
+    (!brandReady(studio.brand) || view === "brand");
   return (
-    <StudioCreditsProvider key={studio.workspace.id}>
+    <StudioCreditsProvider key={`${studio.session.user.id}:${studio.workspace.id}`}>
       <StudioInspirationProvider>
         <NewsletterSignupConsent />
-        <StudioShell view={view === "work" ? workTab || "campaigns" : view}>
-          {(studio.brand?.brand_details as { onboarding_research?: { status?: string } })
-            ?.onboarding_research?.status === "pending" ? (
-            <StudioOnboardingResearch key={studio.workspace.id} />
+        <StudioShell view={setup ? "home" : view === "work" ? workTab || "campaigns" : view}>
+          {setup ? (
+            <StudioOnboardingResearch onClose={() => setReview(false)} />
           ) : (
-            renderView(view, campaignId, conversationId, workTab)
+            <>
+              {resume && (
+                <button className="secondary-action mb-4" onClick={() => setReview(true)}>
+                  {brandReady(studio.brand) ? "Review brand setup" : "Finish brand setup"}
+                </button>
+              )}
+              {renderView(view, campaignId, conversationId, workTab)}
+            </>
           )}
         </StudioShell>
       </StudioInspirationProvider>
@@ -775,389 +802,122 @@ function AuthExperience() {
   );
 }
 
-function Onboarding() {
-  const { createWorkspace, busy, user, signOut, saveSettings } = useStudio();
-  const [guidePick, setGuidePick] = useState<string>("none");
-
-  const [name, setName] = useState((user?.user_metadata?.full_name as string) || "");
-  const [step, setStep] = useState(0);
-  const [creatorType, setCreatorType] = useState<(typeof studioAudienceTypes)[number]>("Business");
-  const [primaryGoal, setPrimaryGoal] =
-    useState<(typeof studioPrimaryGoals)[number]>("Sell services");
-  const [industry, setIndustry] = useState("");
-  const [website, setWebsite] = useState("");
-  const [description, setDescription] = useState("");
-  const [problem, setProblem] = useState("I need a consistent content rhythm");
-  const [interests, setInterests] = useState<string[]>([]);
-  const [customInterest, setCustomInterest] = useState("");
-  const [personalStory, setPersonalStory] = useState("");
-  const [setupStep, setSetupStep] = useState(-1);
-  const interestOptions: string[] = [...brandSuggestions.personal_interests];
-  const problemOptions = [
-    { value: "I need a consistent content rhythm", lane: "Reel", color: "var(--reel)" },
-    {
-      value: "People do not understand why we are different",
-      lane: "Spotlight",
-      color: "var(--spotlight)",
-    },
-    { value: "I keep explaining the same things", lane: "Evergreen", color: "var(--evergreen)" },
-    { value: "Knowledge is trapped in our team", lane: "System", color: "var(--system)" },
-  ];
-  const match = problemOptions.find((item) => item.value === problem) || problemOptions[0];
+function BusinessChooser() {
+  const { workspace, businesses, switchBusiness, busy } = useStudio();
+  const [error, setError] = useState("");
+  if (!businesses?.length || (workspace && businesses.length < 2)) return null;
   return (
-    <main className="min-h-screen bg-white p-4 sm:p-8">
+    <section className="mb-6 space-y-3 rounded-2xl border border-border p-5">
+      <h2 className="text-xl font-bold">
+        {workspace ? "Switch business" : "Choose your business"}
+      </h2>
+      {workspace && (
+        <p className="text-sm text-muted-foreground">
+          Save any open work before switching. Your other business will open on Today.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {businesses.map((item) => (
+          <button
+            key={item.id}
+            disabled={busy || workspace?.id === item.id}
+            className="secondary-action"
+            onClick={() => void switchBusiness(item.id).catch((reason) => setError(reason.message))}
+          >
+            {workspace?.id === item.id && <Check size={16} />} {item.name}
+          </button>
+        ))}
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+
+function Onboarding() {
+  const { createWorkspace, busy, signOut } = useStudio();
+  const [name, setName] = useState("");
+  const [creatorType, setCreatorType] = useState("Business");
+  const [primaryGoal, setGoal] = useState("Sell services");
+  const [error, setError] = useState("");
+  return (
+    <main className="min-h-screen bg-background p-5 sm:p-8">
       <header className="mx-auto flex max-w-6xl items-center justify-between">
         <StudioMark />
-        <button
-          onClick={() => void signOut()}
-          className="min-h-11 rounded-full px-4 text-sm font-bold hover:bg-spotlight-soft"
-        >
+        <button onClick={() => void signOut()} className="secondary-action">
           Sign out
         </button>
       </header>
       <div className="mx-auto grid min-h-[calc(100vh-8rem)] max-w-6xl items-center gap-10 py-10 lg:grid-cols-[.9fr_1.1fr]">
-        <section>
-          <div className="flex items-center gap-2" aria-label={`Step ${step + 1} of 4`}>
-            {[0, 1, 2, 3].map((item) => (
-              <span
-                key={item}
-                className="h-1.5 flex-1 rounded-full"
-                style={{ background: item <= step ? match.color : "var(--border)" }}
-              />
-            ))}
-          </div>
-          <p className="studio-eyebrow mt-8 text-system">Step {step + 1} of 4</p>
-          <h1 className="mt-4 text-5xl font-black leading-[.95] tracking-[-.06em]">
-            {step === 0
-              ? "Give the work a home."
-              : step === 1
-                ? "What best describes you?"
-                : step === 2
-                  ? "What should video help you do?"
-                  : step === 3
-                    ? "What do you actually do?"
-                    : step === 4
-                      ? "What do you love outside of work?"
-                      : `Start with ${match.lane}.`}
-          </h1>
-          <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground">
-            {step === 0
-              ? "Your workspace keeps the brand memory, ideas, campaigns, calendar, and team in one private place."
-              : step === 1
-                ? "A company, author, musician, streamer, nonprofit, or solo creator can use the same system. Your examples and strategy will adapt."
-                : step === 2
-                  ? "This goal becomes part of Brand DNA and shapes every recommendation after today."
-                  : step === 3
-                    ? "Give us one useful clue. After setup, Kiana will research public sources and draft your Brand Identity Kit. This first lookup uses 5 Studio credits; you review everything before saving."
-                    : step === 4
-                      ? "Optional, and the single fastest way to stop sounding like every other company in your field. Anything you pick here shows up in the personal angle the studio writes for you."
-                      : `Your ${match.lane} Pal will guide the first campaign. You can use every lane whenever the work calls for it.`}
+        <form
+          className="min-w-0 space-y-6"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (busy || name.trim().length < 2) return;
+            setError("");
+            try {
+              await createWorkspace(name.trim(), { creatorType, primaryGoal, initialProblem: "" });
+            } catch (reason) {
+              setError(
+                reason instanceof Error ? reason.message : "Could not create your workspace.",
+              );
+            }
+          }}
+        >
+          <p className="studio-eyebrow">Content Studio</p>
+          <h1 className="text-4xl font-black tracking-tight">Set up your workspace</h1>
+          <p>
+            Start with a business name or website. Next, you can research public sources, read a
+            document on this device or enter your brand details yourself.
           </p>
-
-          <div className="mt-8">
-            {step === 0 ? (
-              <Field
-                label="Workspace name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Your company or team"
-                required
-              />
-            ) : null}
-            {step === 1 ? (
-              <ChoiceGrid
-                options={studioAudienceTypes.map((item) => ({ value: item, label: item }))}
-                value={creatorType}
-                onChange={(value) => setCreatorType(value as typeof creatorType)}
-              />
-            ) : null}
-            {step === 2 ? (
-              <ChoiceGrid
-                options={studioPrimaryGoals.map((item) => ({ value: item, label: item }))}
-                value={primaryGoal}
-                onChange={(value) => setPrimaryGoal(value as typeof primaryGoal)}
-              />
-            ) : null}
-            {step === 3 ? (
-              <div className="grid gap-5">
-                <Field
-                  label="Category, field, or genre"
-                  value={industry}
-                  onChange={(event) => setIndustry(event.target.value)}
-                  placeholder="Roofing, personal finance, indie folk, family law…"
-                  required
-                />
-                <Field
-                  as="textarea"
-                  rows={4}
-                  label="What do you make, offer, or want to be known for?"
-                  value={description}
-                  onChange={(event) => setDescription(event.target.value)}
-                  placeholder="We install metal roofs for homeowners in the Puget Sound area and handle insurance claims for storm damage."
-                  required
-                />
-                <Field
-                  label="Website or social link (optional)"
-                  type="url"
-                  value={website}
-                  onChange={(event) => setWebsite(event.target.value)}
-                  placeholder="https://"
-                />
-              </div>
-            ) : null}
-            {step === 4 ? (
-              <div className="grid gap-5">
-                <div>
-                  <p className="mb-3 text-sm font-bold">Pick anything that is genuinely you</p>
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      ...interestOptions,
-                      ...interests.filter((item) => !interestOptions.includes(item)),
-                    ].map((option) => {
-                      const active = interests.includes(option);
-                      return (
-                        <button
-                          key={option}
-                          type="button"
-                          onClick={() =>
-                            setInterests((current) =>
-                              current.includes(option)
-                                ? current.filter((item) => item !== option)
-                                : [...current, option],
-                            )
-                          }
-                          className="min-h-11 rounded-xl border px-4 text-sm font-bold transition"
-                          style={{
-                            borderColor: active ? match.color : "var(--border)",
-                            background: active ? match.color : "var(--studio-surface)",
-                            color: active ? "white" : "var(--ink)",
-                          }}
-                        >
-                          {option}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <input
-                      value={customInterest}
-                      onChange={(event) => setCustomInterest(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key !== "Enter" || !customInterest.trim()) return;
-                        event.preventDefault();
-                        setInterests((current) => [...current, customInterest.trim()]);
-                        setCustomInterest("");
-                      }}
-                      placeholder="Something we did not list"
-                      className="min-h-12 flex-1 rounded-xl border border-border px-4 text-sm"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!customInterest.trim()) return;
-                        setInterests((current) => [...current, customInterest.trim()]);
-                        setCustomInterest("");
-                      }}
-                      className="min-h-12 rounded-xl border border-border px-4 text-sm font-bold"
-                    >
-                      Add
-                    </button>
-                  </div>
-                </div>
-                <Field
-                  as="textarea"
-                  rows={3}
-                  label="Anything personal the studio should remember (optional)"
-                  value={personalStory}
-                  onChange={(event) => setPersonalStory(event.target.value)}
-                  placeholder="I coach my daughter's team on weekends, and I got into this after a contractor took advantage of my parents."
-                />
-              </div>
-            ) : null}
-            {step === 5 ? (
-              <>
-                <p className="mb-3 text-sm font-bold">What needs to change first?</p>
-                <ChoiceGrid
-                  options={problemOptions.map((item) => ({ value: item.value, label: item.value }))}
-                  value={problem}
-                  onChange={setProblem}
-                />
-                <div className="mt-5 rounded-[1.25rem] border border-border p-6">
-                  <div className="flex items-center gap-4">
-                    <span
-                      className="grid size-12 place-items-center rounded-full text-white"
-                      style={{ background: match.color }}
-                    >
-                      <Target className="size-5" />
-                    </span>
-                    <div>
-                      <p className="font-extrabold">Your first workspace path</p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {creatorType} · {primaryGoal}
-                        {industry ? ` · ${industry}` : ""}
-                      </p>
-                    </div>
-                  </div>
-                  <ul className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
-                    {[
-                      "Brand memory setup",
-                      "Three useful directions",
-                      "Platform-ready drafts",
-                      "Editable content calendar",
-                    ].map((item) => (
-                      <li key={item} className="flex items-center gap-2">
-                        <Check className="size-4 text-evergreen" />
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="mt-5 rounded-[1.25rem] border border-border p-6">
-                  <p className="font-extrabold">Pick a guide (optional)</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Your guide sets the tone of the tips you get as you work. You can change this
-                    any time in settings.
-                  </p>
-                  <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                    <button
-                      onClick={() => setGuidePick("none")}
-                      className={`min-h-16 rounded-xl border p-3 text-left ${guidePick === "none" ? "border-ink" : "border-border"}`}
-                    >
-                      <span className="text-sm font-black">No guide</span>
-                      <span className="mt-1 block text-[11px] font-medium text-muted-foreground">
-                        Just the guidance
-                      </span>
-                    </button>
-                    {palList.map((pal) => (
-                      <button
-                        key={pal.key}
-                        onClick={() => setGuidePick(pal.key)}
-                        className={`flex min-h-16 items-center gap-3 rounded-xl border p-3 text-left ${guidePick === pal.key ? "border-ink" : "border-border"}`}
-                        style={{
-                          background: guidePick === pal.key ? pal.soft : "var(--studio-surface)",
-                        }}
-                      >
-                        <PalAvatar pal={pal} size="sm" />
-                        <span className="min-w-0">
-                          <span className="block text-sm font-black">{pal.name}</span>
-                          <span className="block truncate text-[11px] font-medium text-muted-foreground">
-                            {pal.role}
-                          </span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </>
-            ) : null}
-          </div>
-
-          {(() => {
-            const blocked =
-              (step === 0 && !name.trim()) ||
-              (step === 3 && !website.trim() && description.trim().length < 10 && !industry.trim());
-            const hint =
-              step === 0
-                ? "Add a workspace name to continue."
-                : step === 3
-                  ? "Add a website, a category, or one useful sentence. Your Pals will help with the rest."
-                  : "";
-            return (
-              <>
-                {blocked ? (
-                  <p className="mt-6 text-sm font-semibold text-muted-foreground">{hint}</p>
-                ) : null}
-                {step === 3 && (
-                  <p className="mt-5 text-sm text-muted-foreground">
-                    Your Pals start preparing ideas once your Brand Identity is ready. Each idea
-                    uses 3 credits, a thumbnail 30, and a new shared web research pass 5. Research
-                    is on by default, recent sources are reused, and you can replenish credits in
-                    Usage & billing.
-                  </p>
-                )}
-                <div className="mt-3 flex gap-3">
-                  {step > 0 ? (
-                    <button
-                      onClick={() => setStep((current) => current - 1)}
-                      className="min-h-14 rounded-xl border border-border px-5 font-bold"
-                    >
-                      Back
-                    </button>
-                  ) : null}
-                  <button
-                    disabled={busy || blocked}
-                    onClick={async () => {
-                      if (step < 3) {
-                        setStep((current) => current + 1);
-                        return;
-                      }
-                      setSetupStep(0);
-                      try {
-                        await createWorkspace(name || "My Studio", {
-                          creatorType,
-                          primaryGoal,
-                          initialProblem: problem,
-                          industry: industry.trim(),
-                          website: website.trim(),
-                          description: description.trim(),
-                          personalInterests: interests,
-                          personalStory: personalStory.trim(),
-                        });
-                        if (guidePick !== "none") {
-                          try {
-                            await saveSettings({ preferred_pal: guidePick });
-                          } catch {
-                            // guide preference is not worth blocking workspace creation
-                          }
-                        }
-                        setSetupStep(3);
-                        try {
-                          window.localStorage.setItem("phs-studio-first-run", "1");
-                        } catch {
-                          // the tour is a nicety, not a requirement
-                        }
-                      } catch (error) {
-                        setSetupStep(-1);
-                        toast.error(
-                          error instanceof Error ? error.message : "Could not create workspace.",
-                        );
-                      }
-                    }}
-                    className={`flex min-h-14 flex-1 items-center justify-center gap-2 rounded-xl px-6 text-base font-black transition-all duration-200 ${
-                      blocked
-                        ? "cursor-not-allowed border border-border bg-white text-muted-foreground"
-                        : "bg-spotlight text-white shadow-[0_18px_40px_-18px_var(--spotlight)] hover:brightness-110"
-                    }`}
-                  >
-                    {busy ? <LoaderCircle className="size-4 animate-spin" /> : null}
-                    {step === 3 ? "Open my Studio" : "Continue"}
-                    <ArrowRight className="size-5" />
-                  </button>
-                </div>
-              </>
-            );
-          })()}
-        </section>
+          <label className="block font-semibold">
+            Business name or website
+            <input
+              required
+              minLength={2}
+              maxLength={100}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="mt-2 block w-full rounded-xl border border-border bg-background p-3 font-normal"
+            />
+          </label>
+          <details>
+            <summary className="cursor-pointer font-semibold">Creator type and goals</summary>
+            <div className="mt-4 space-y-4">
+              <label className="block">
+                What best describes you?
+                <select
+                  className="mt-2 block w-full rounded-xl border bg-background p-3"
+                  value={creatorType}
+                  onChange={(e) => setCreatorType(e.target.value)}
+                >
+                  {studioAudienceTypes.map((option) => (
+                    <option key={option}>{option}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                What should video help you do?
+                <select
+                  className="mt-2 block w-full rounded-xl border bg-background p-3"
+                  value={primaryGoal}
+                  onChange={(e) => setGoal(e.target.value)}
+                >
+                  {studioPrimaryGoals.map((option) => (
+                    <option key={option}>{option}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </details>
+          {error && <p role="alert">{error}</p>}
+          <button className="primary-action w-full" disabled={busy || name.trim().length < 2}>
+            {busy ? "Creating your workspace…" : "Continue to brand setup"} <ArrowRight size={18} />
+          </button>
+        </form>
         <section className="hidden lg:block">
           <PalAuthShowcase />
         </section>
       </div>
-      {setupStep >= 0 ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-white/95 p-6 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-[1.5rem] border border-border bg-white p-8 shadow-[0_50px_100px_-60px_rgba(31,35,40,.8)]">
-            <p className="studio-eyebrow text-system">Setting up your studio</p>
-            <h2 className="mt-3 text-2xl font-black leading-tight tracking-[-.03em]">
-              Give us a moment, {name || "friend"}.
-            </h2>
-            <div className="mt-6 flex items-center gap-3" role="status">
-              <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
-              <p className="text-sm text-muted-foreground">
-                Saving your workspace and Brand DNA. Your Studio opens when everything is ready.
-              </p>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </main>
   );
 }
@@ -1175,6 +935,19 @@ function MyWork({ tab }: { tab: WorkTab }) {
   return <Campaigns />;
 }
 
+function PalWorkspace({ conversationId, direct }: { conversationId?: string; direct: boolean }) {
+  const { snapshot } = useExperience();
+  const prompt = useSearch({
+    strict: false,
+    select: (search) => (search as { prompt?: string }).prompt,
+  });
+  if (!conversationId && !prompt && !direct) return <StudioPalInbox />;
+  const inspiration = Object.fromEntries(
+    currentInspirations(snapshot).map((idea) => [idea.pal, idea.body.title]),
+  );
+  return <StudioAssistant conversationId={conversationId} inspiration={inspiration} />;
+}
+
 function renderView(
   view: StudioView,
   campaignId?: string,
@@ -1186,6 +959,7 @@ function renderView(
   if (view === "home")
     return (
       <>
+        <StudioQuestEntry />
         <StudioCreativeTools />
         <StudioVisualIdeas compact />
         <details className="mt-12">
@@ -1199,6 +973,7 @@ function renderView(
   if (view === "feed")
     return (
       <>
+        <StudioQuestEntry />
         <StudioCreativeTools />
         <StudioVisualIdeas compact />
         <div className="mt-12">
@@ -1207,8 +982,14 @@ function renderView(
       </>
     );
   if (view === "assistant" || view === "conversations")
-    return <StudioAssistant conversationId={conversationId} />;
-  if (view === "roadmap") return <VideoRoadmap />;
+    return <PalWorkspace conversationId={conversationId} direct={view === "assistant"} />;
+  if (view === "roadmap")
+    return (
+      <>
+        <StudioQuestEntry />
+        <VideoRoadmap />
+      </>
+    );
   if (view === "success") return <MemberSuccess />;
   if (view === "brand")
     return (
@@ -1226,7 +1007,13 @@ function renderView(
         fallback={<CampaignDetail campaignId={campaignId} />}
       />
     );
-  if (view === "library") return <Library />;
+  if (view === "library")
+    return (
+      <>
+        <StudioQuestEntry />
+        <Library />
+      </>
+    );
   if (view === "calendar")
     return (
       <>
@@ -1242,6 +1029,7 @@ function renderView(
   if (view === "settings")
     return (
       <>
+        <BusinessChooser />
         <StudioSettingsOverview />
         <StudioBrandIdentity />
         <SettingsView />
@@ -3383,10 +3171,7 @@ function BrandStudio() {
           current[key] === atStart[key] ? { ...current, [key]: value.trim() } : current,
         );
       };
-      apply(
-        "website",
-        profile.sources?.[0]?.url || (/^https?:/.test(normalized) ? normalized : ""),
-      );
+      apply("website", businessWebsite(normalized));
       apply("business_name", profile.businessName);
       apply("industry", profile.industry);
       apply("description", profile.description);
@@ -3413,9 +3198,6 @@ function BrandStudio() {
       apply("visual_style", profile.visual.visualStyle);
       setFromWebsite(filled);
       setIntakeResult({ filled: filled.size });
-      for (const source of profile.sources || []) {
-        void addBrandReference("website", source.title, source.url).catch(() => {});
-      }
       toast.success(
         `Filled ${filled.size} missing fields. Your existing details were kept. Review and edit anything.`,
       );
@@ -3510,9 +3292,8 @@ function BrandStudio() {
           brand_details: {
             ...(researchSources.length
               ? {
-                  source_references: researchSources
-                    .map((source) => `${source.title}: ${source.url}`)
-                    .join("\n"),
+                  source_references: JSON.stringify(researchSources),
+                  confirmed_at: new Date().toISOString(),
                   research_notice: researchNotice,
                 }
               : {}),
@@ -3655,6 +3436,13 @@ function BrandStudio() {
           </div>
 
           <StudioCreditCost operation="analysis" />
+          <div className="mt-4">
+            <StudioBrandImport
+              disabled={running || savingBrand}
+              onClue={setIntakeUrl}
+              onDescription={(value) => set("description", value)}
+            />
+          </div>
           {researchNotice && <p className="mt-3 text-sm">{researchNotice}</p>}
           {researchSources.length > 0 && (
             <div className="mt-3 text-sm">
@@ -4374,7 +4162,8 @@ function CalendarView() {
   const planningLock = useRef(false);
   const [expandedDays, setExpandedDays] = useState<Set<string>>(() => new Set());
   const [focusDate, setFocusDate] = useState(() => {
-    const first = calendar[0]?.publish_at;
+    const id = typeof window !== "undefined" && window.location.hash.slice(1);
+    const first = calendar.find((item) => item.id === id)?.publish_at || calendar[0]?.publish_at;
     return first ? new Date(first) : new Date();
   });
   const grouped = useMemo(
@@ -5717,38 +5506,6 @@ function EmptyState({
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{body}</p>
         {action && <div className="mt-6">{action}</div>}
       </div>
-    </div>
-  );
-}
-function ChoiceGrid({
-  options,
-  value,
-  onChange,
-}: {
-  options: Array<{ value: string; label: string }>;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          onClick={() => onChange(option.value)}
-          className={`flex min-h-20 items-center gap-4 rounded-2xl border p-4 text-left font-semibold ${value === option.value ? "border-ink bg-ink text-white" : "border-border"}`}
-        >
-          <span
-            className={`grid size-8 shrink-0 place-items-center rounded-full ${value === option.value ? "bg-white text-ink" : "bg-secondary"}`}
-          >
-            {value === option.value ? (
-              <Check className="size-4" />
-            ) : (
-              <ChevronRight className="size-4" />
-            )}
-          </span>
-          {option.label}
-        </button>
-      ))}
     </div>
   );
 }

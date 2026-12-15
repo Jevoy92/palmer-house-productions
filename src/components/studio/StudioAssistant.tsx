@@ -1,3 +1,13 @@
+import { localPlanTime, postChannels } from "@/lib/studio-chat-action";
+import { StudioChatActions } from "./StudioChatActions";
+import {
+  palInbox,
+  palIdentity,
+  readQuote,
+  quoteReply,
+  studioVoicePath,
+} from "@/lib/studio-pal-inbox";
+import { supabase } from "@/lib/supabase/client";
 import { StudioLiveVoice } from "./StudioLiveVoice";
 import { studioErrorMessage } from "@/lib/studio-error-message";
 import { StudioJourneyFromChat } from "./StudioJourney";
@@ -25,12 +35,14 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Reply,
+  Volume2,
   Sparkles,
   X,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { palDirectory, palList, resolvePalName } from "@/lib/pal-directory";
+import { palDirectory, palList, resolvePalName, profileGuide } from "@/lib/pal-directory";
 import {
   anchorFormats,
   studioGoals,
@@ -67,6 +79,50 @@ function relativeDay(value: string | null) {
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+function VoiceNote({ path }: { path: string }) {
+  const [source, setSource] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function load() {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const result = await supabase.storage.from("campaign-assets").createSignedUrl(path, 300);
+      if (result.error || !result.data?.signedUrl) throw new Error("Recording unavailable");
+      setSource(result.data.signedUrl);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+  if (source)
+    return (
+      <audio
+        aria-label="Saved voice note"
+        className="max-w-full"
+        controls
+        autoPlay
+        src={source}
+        onError={() => {
+          setSource("");
+          setFailed(true);
+        }}
+      />
+    );
+  return (
+    <button
+      type="button"
+      disabled={loading}
+      className="studio-chat-button"
+      onClick={() => void load()}
+    >
+      <Volume2 size={14} />
+      {loading ? "Opening…" : failed ? "Retry voice note" : "Play voice note"}
+    </button>
+  );
+}
+
 function MessageByline({ name, createdAt }: { name: string; createdAt: string }) {
   const date = new Date(createdAt);
   const hasTime = Number.isFinite(date.getTime());
@@ -82,7 +138,13 @@ function MessageByline({ name, createdAt }: { name: string; createdAt: string })
   );
 }
 
-export function StudioAssistant({ conversationId }: { conversationId?: string }) {
+export function StudioAssistant({
+  conversationId,
+  inspiration,
+}: {
+  conversationId?: string;
+  inspiration?: Partial<Record<PalName, string>>;
+}) {
   const {
     customPals = [],
     activeCustomPalId,
@@ -117,7 +179,6 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
     renameConversation,
     saveBrand,
     saveSettings,
-    setConversationPal,
     settings,
     startConversation,
   } = useStudio();
@@ -132,25 +193,15 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
     );
   }, [conversationMessages]);
 
-  // The conversation's own Pal wins; otherwise the member's saved guide. The
-  // neutral option resolves to a real Pal so the name on screen always matches
-  // the one we send to the model.
-  const selected = resolvePalName(
-    (activeConversation && activeConversation.id === conversationId
-      ? activeConversation.pal
-      : null) || settings?.preferred_pal,
-  );
-  const customPal = customPals.find((item) => item.id === activeCustomPalId);
-  const basePal = palDirectory[customPal?.base_pal || selected];
-  const pal = customPal
-    ? {
-        ...basePal,
-        name: customPal.name,
-        avatar: customPal.avatar_url || basePal.avatar,
-        headshot: customPal.avatar_url || basePal.headshot,
-        role: "Your creative Pal",
-      }
-    : basePal;
+  const thread = conversationId
+    ? activeConversation?.id === conversationId
+      ? activeConversation
+      : conversations.find((item) => item.id === conversationId)
+    : null;
+  const profileId = conversationId ? thread?.pal_profile_id : activeCustomPalId;
+  const customPal = customPals.find((item) => item.id === profileId);
+  const selected = resolvePalName(thread?.pal || customPal?.base_pal || settings?.preferred_pal);
+  const pal = customPal ? profileGuide(customPal) : palDirectory[selected];
 
   const startingPrompt = useSearch({
     strict: false,
@@ -160,6 +211,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
   const draftKey = conversationId || "new";
   const draft = composers[draftKey]?.text ?? (conversationId ? "" : (startingPrompt ?? ""));
   const attachments = composers[draftKey]?.files ?? [];
+  const quoted = readQuote(draft);
   function setDraft(value: string | ((current: string) => string)) {
     setComposers((current) => ({
       ...current,
@@ -168,6 +220,10 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
         files: current[draftKey]?.files ?? attachments,
       },
     }));
+  }
+  function replyTo(body: string) {
+    setDraft((current) => quoteReply(body, current));
+    composerRef.current?.focus();
   }
   function setAttachments(files: ConversationIntake[]) {
     setComposers((current) => ({
@@ -190,6 +246,8 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
   const [campaignGoal, setCampaignGoal] = useState<string>(studioGoals[0]);
   const [campaignFormat, setCampaignFormat] = useState<string>(anchorFormats[0].value);
   const [workOpen, setWorkOpen] = useState(false);
+  const [planning, setPlanning] = useState<{ title: string; time: string }>();
+  const [scheduling, setScheduling] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
@@ -248,14 +306,24 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
     draftCount: assets.length,
     customName: customPal?.name,
   };
+  const suggestedIdea = inspiration?.[selected] || ideas[0]?.body;
+  const suggestions = [
+    suggestedIdea && `Help me develop “${suggestedIdea.slice(0, 85)}” for my audience.`,
+    currentCampaign && `What’s the next step for “${currentCampaign.title.slice(0, 85)}”?`,
+    upcoming &&
+      `Help me prepare “${upcoming.title.slice(0, 85)}” for ${new Date(upcoming.publish_at).toLocaleDateString()}.`,
+  ].filter((text): text is string => Boolean(text));
   const showOpening =
     !actualWork &&
     !conversationLoading &&
     !threadError &&
     dismissedOpening !== presenceKey &&
     (!conversationId || activeConversation?.id === conversationId);
-  function useOpeningPrompt(prompt: string) {
-    setDraft(prompt);
+  function insertOpeningPrompt(prompt: string) {
+    setDraft((current) => {
+      const { prefix, body } = readQuote(current);
+      return prefix + [body, prompt].filter(Boolean).join("\n\n");
+    });
     if (conversationMessages.length) setDismissedOpening(presenceKey);
     composerRef.current?.focus();
   }
@@ -269,10 +337,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
       viewport.scrollTop += card.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
   }, [editor]);
 
-  const openThreads = useMemo(
-    () => conversations.filter((item) => !item.archived),
-    [conversations],
-  );
+  const openThreads = useMemo(() => palInbox(conversations), [conversations]);
 
   const latestResponse = useMemo(() => {
     for (let index = conversationMessages.length - 1; index >= 0; index -= 1) {
@@ -291,12 +356,22 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
     setPickerOpen(false);
     setHistoryOpen(false);
     setSavedMemory([]);
+    setPlanning(undefined);
     justOpened.current = true;
     nearBottom.current = true;
     scrollSnapshot.current = null;
     if (!conversationId) {
       clearConversation();
-      setComposers((current) => ({ ...current, new: { text: startingPrompt ?? "", files: [] } }));
+      if (startingPrompt)
+        setComposers((current) => ({
+          ...current,
+          new: {
+            text: current.new?.text?.includes(startingPrompt)
+              ? current.new.text
+              : [current.new?.text, startingPrompt].filter(Boolean).join("\n\n"),
+            files: current.new?.files || [],
+          },
+        }));
       return;
     }
     if (activeConversation?.id !== conversationId) {
@@ -351,6 +426,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
   async function send(question: string) {
     const value = question.trim();
     if (
+      (!readQuote(question).body.trim() && !attachments.length) ||
       (value.length < 3 && !attachments.length) ||
       busy ||
       intakeBusy ||
@@ -368,8 +444,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
     nearBottom.current = true;
     try {
       if (!thread) {
-        thread = await startConversation(selected, value.slice(0, 58) || "New conversation");
-        setComposers((current) => ({ ...current, [thread!]: { text: "", files: [] } }));
+        thread = await startConversation(selected, undefined, profileId || undefined);
         await navigate({
           to: "/studio/conversations/$conversationId",
           params: { conversationId: thread },
@@ -382,7 +457,11 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
         ),
         selected,
         thread,
-        { webResearch, onProgress: setReplyProgress },
+        {
+          webResearch,
+          onProgress: setReplyProgress,
+          voicePath: sent.find((item) => item.attachment.kind === "voice")?.attachment.storage_path,
+        },
       );
     } catch (error) {
       const restoreKey = thread || draftKey;
@@ -416,7 +495,6 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
     setHistoryOpen(false);
     setGreetingCycle((cycle) => cycle + 1);
     clearConversation();
-    setComposers((current) => ({ ...current, new: { text: "", files: [] } }));
     await navigate({ to: "/studio/conversations", search: { prompt: undefined } });
   }
 
@@ -447,7 +525,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
     if (building) return;
     const targetConversation = conversationId;
     const originPal = selected;
-    const originProfile = customPal?.id;
+    const originProfile = profileId || undefined;
     setBuilding(true);
     try {
       const id = await createCampaign({
@@ -499,16 +577,20 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
     }
   }
 
-  async function choosePal(name: PalName) {
+  async function choosePal(name: PalName, customId?: string) {
     setPickerOpen(false);
     try {
-      if (activeCustomPalId && selectCustomPal) await selectCustomPal(null);
-      // Keep the open thread with this Pal, and make it the default guide.
-      if (activeConversation) await setConversationPal(activeConversation.id, name);
-      await saveSettings({ preferred_pal: name });
-      setGreetingCycle((cycle) => cycle + 1);
+      const id = await startConversation(name, undefined, customId);
+      if (activeCustomPalId !== (customId || null)) await selectCustomPal(customId || null);
+      if (!customId && settings?.preferred_pal !== name)
+        await saveSettings({ preferred_pal: name });
+      if (routeRef.current !== conversationId) return;
+      await navigate({
+        to: "/studio/conversations/$conversationId",
+        params: { conversationId: id },
+      });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not change your Pal.");
+      toast.error(error instanceof Error ? error.message : "Could not open your Pal.");
     }
   }
 
@@ -537,20 +619,33 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
     }
   }
 
-  async function scheduleRecommendation(item: AssistantResponse["recommendations"][number]) {
-    const date = new Date();
-    date.setDate(date.getDate() + 7);
-    date.setHours(9, 0, 0, 0);
+  async function scheduleRecommendation(
+    event: FormEvent<HTMLFormElement>,
+    item: AssistantResponse["recommendations"][number],
+  ) {
+    event.preventDefault();
+    if (scheduling) return;
+    const data = new FormData(event.currentTarget);
+    const channel = String(data.get("channel") || "").trim();
+    const date = new Date(String(data.get("time")));
+    if (!channel || !Number.isFinite(date.getTime())) {
+      toast.error("Choose a date and channel for your plan.");
+      return;
+    }
+    setScheduling(true);
     try {
       await createCalendarItem({
         title: item.title,
-        channel: brand?.platforms?.[0] || "LinkedIn",
+        channel,
         publishAt: date.toISOString(),
         notes: `${item.nextStep}\n\nBusiness problem: ${latestResponse?.problem || item.reason}`,
       });
-      toast.success("Added as an editable plan for next week.");
+      setPlanning(undefined);
+      toast.success("Added to your calendar as an editable plan.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not add this to the calendar.");
+    } finally {
+      setScheduling(false);
     }
   }
 
@@ -577,7 +672,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
     try {
       let thread = conversationId;
       if (!thread) {
-        thread = await startConversation(selected, artifactTitle || artifactPrompt.slice(0, 58));
+        thread = await startConversation(selected, undefined, profileId || undefined);
         await navigate({
           to: "/studio/conversations/$conversationId",
           params: { conversationId: thread },
@@ -588,7 +683,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
         title: artifactTitle || (artifactKind === "image" ? "New image" : "New document"),
         prompt: artifactPrompt,
         conversationId: thread,
-        palProfileId: customPal?.id,
+        palProfileId: profileId || undefined,
         pal: selected,
       });
       setArtifactKind(null);
@@ -636,7 +731,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
               pal={pal}
               size="md"
               activity={artifactBusy || building ? "creating" : replying ? "thinking" : "idle"}
-              ring={false}
+              ring={Boolean(customPal)}
             />
             <span>
               <strong>{pal.name}</strong>
@@ -645,16 +740,18 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
           </button>
           <div className="studio-chat-header-actions">
             <StudioLiveVoice
+              guide={pal}
+              profileId={profileId || undefined}
               pal={selected}
               disabled={actualWork || busy || conversationLoading || Boolean(threadError)}
             />
             <button
               type="button"
               className="studio-chat-icon"
-              aria-label="New conversation"
+              aria-label="All Pal conversations"
               onClick={() => void newConversation()}
             >
-              <Plus size={20} />
+              <MessageSquareText size={20} />
             </button>
             <button
               type="button"
@@ -733,7 +830,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
                 pal={pal}
                 context={openingContext}
                 variant={greetingCycle}
-                onPrompt={useOpeningPrompt}
+                onPrompt={insertOpeningPrompt}
                 onImage={() => openArtifact("image")}
                 onPdf={() => openArtifact("pdf")}
                 onDismiss={() => setDismissedOpening(presenceKey)}
@@ -758,8 +855,19 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
                   300_000;
               const raw = record(message.metadata);
               const meta = assistantMetadata(message.metadata);
-              const origin = record(raw.originatingPal);
-              const original = palDirectory[resolvePalName(message.pal)];
+              // The iPhone stores author and follow-ups without a recommendations payload.
+              const origin = record(raw.originatingPal ?? raw.author);
+              const followUps = Array.isArray(raw.followUps)
+                ? [
+                    ...new Set(
+                      raw.followUps.filter((q): q is string => typeof q === "string" && !!q.trim()),
+                    ),
+                  ]
+                : [];
+              const authorProfile = customPals.find((item) => item.id === origin.profileId);
+              const original = authorProfile
+                ? profileGuide(authorProfile)
+                : palDirectory[resolvePalName(message.pal)];
               const originAvatar =
                 typeof origin.avatarUrl === "string"
                   ? origin.avatarUrl
@@ -792,7 +900,8 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
                   : typeof raw.artifactId === "string"
                     ? [raw.artifactId]
                     : undefined;
-              if (message.role === "user")
+              if (message.role === "user") {
+                const { quote, body } = readQuote(message.body);
                 return (
                   <div
                     key={message.id}
@@ -809,10 +918,23 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
                     </span>
                     <div className="studio-chat-message-content">
                       <MessageByline name="You" createdAt={message.created_at} />
-                      <div className="studio-chat-user-message">{message.body}</div>
+                      <div className="studio-chat-user-message">
+                        {quote && <blockquote className="studio-reply-excerpt">{quote}</blockquote>}
+                        {body}
+                      </div>
+                      {workspace && studioVoicePath(workspace.id, raw.voice_path) && (
+                        <VoiceNote path={raw.voice_path} />
+                      )}
+                      <div className="studio-chat-message-actions">
+                        <button type="button" onClick={() => replyTo(message.body)}>
+                          <Reply size={14} />
+                          Reply
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
+              }
               return (
                 <div
                   key={message.id}
@@ -853,6 +975,10 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
                         </ul>
                       ) : null}
                       <div className="studio-chat-message-actions">
+                        <button type="button" onClick={() => replyTo(message.body)}>
+                          <Reply size={14} />
+                          Reply
+                        </button>
                         <button
                           type="button"
                           onClick={() => void copyMessage(message.id, message.body)}
@@ -884,7 +1010,9 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
                         <button
                           type="button"
                           onClick={() => {
-                            setDraft(previousQuestion);
+                            setDraft((current) =>
+                              [current, previousQuestion].filter(Boolean).join("\n\n"),
+                            );
                             composerRef.current?.focus();
                           }}
                           disabled={busy || !previousQuestion}
@@ -893,16 +1021,13 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
                           Ask again
                         </button>
                       </div>
-                      {meta?.followUps?.length ? (
+                      {followUps.length ? (
                         <div className="studio-chat-followups">
-                          {meta.followUps.map((question) => (
+                          {followUps.map((question) => (
                             <button
                               type="button"
                               key={question}
-                              onClick={() => {
-                                setDraft(question);
-                                composerRef.current?.focus();
-                              }}
+                              onClick={() => insertOpeningPrompt(question)}
                               disabled={
                                 busy || sending || conversationLoading || Boolean(threadError)
                               }
@@ -921,6 +1046,15 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
             {conversationId && conversationMessages.length > 0 && !actualWork ? (
               <StudioJourneyFromChat key={conversationId} conversationId={conversationId} />
             ) : null}
+            {!actualWork && !threadError && !conversationLoading && suggestions.length > 0 && (
+              <div className="studio-chat-suggestions" aria-label="Conversation starters">
+                {suggestions.map((prompt) => (
+                  <button type="button" key={prompt} onClick={() => insertOpeningPrompt(prompt)}>
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            )}
             {actualWork ? (
               <PalActivity
                 pal={pal}
@@ -930,6 +1064,12 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
             ) : null}
           </div>
         </div>
+        <StudioChatActions
+          key={conversationId}
+          conversationId={conversationId}
+          palName={pal.name}
+          disabled={busy || actualWork || conversationLoading || Boolean(threadError)}
+        />
         <form onSubmit={submit} className="studio-chat-composer">
           {composerTools || attachments.length || intakeBusy ? (
             <motion.div
@@ -975,6 +1115,21 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
               />
             </div>
           )}
+          {quoted.quote && (
+            <div className="mx-auto mb-2 flex max-w-[680px] items-center gap-2">
+              <blockquote className="studio-reply-excerpt min-w-0 flex-1">
+                {quoted.quote}
+              </blockquote>
+              <button
+                type="button"
+                className="studio-chat-icon"
+                aria-label="Remove quoted message"
+                onClick={() => setDraft(quoted.body)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
           <div className="studio-composer-row">
             <button
               type="button"
@@ -990,8 +1145,8 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
               ref={composerRef}
               aria-label={`Message ${pal.name}`}
               disabled={conversationLoading || Boolean(threadError)}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              value={quoted.body}
+              onChange={(event) => setDraft(quoted.prefix + event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
@@ -1009,7 +1164,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
                 intakeBusy ||
                 conversationLoading ||
                 Boolean(threadError) ||
-                (draft.trim().length < 3 && !attachments.length)
+                ((!quoted.body.trim() || draft.trim().length < 3) && !attachments.length)
               }
               aria-label="Send message"
               className="studio-composer-send"
@@ -1088,27 +1243,15 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
               <button
                 key={item.id}
                 type="button"
-                aria-pressed={item.id === activeCustomPalId}
-                onClick={() => {
-                  void selectCustomPal(item.id)
-                    .then(() => setPickerOpen(false))
-                    .catch((error) => toast.error(error.message));
-                }}
+                aria-pressed={item.id === profileId}
+                onClick={() => void choosePal(item.base_pal, item.id)}
               >
-                <PalAvatar
-                  pal={{
-                    ...palDirectory[item.base_pal],
-                    name: item.name,
-                    avatar: item.avatar_url || palDirectory[item.base_pal].avatar,
-                  }}
-                  size="md"
-                  ring={false}
-                />
+                <PalAvatar pal={profileGuide(item)} size="md" />
                 <span>
                   <strong>{item.name}</strong>
                   <small>Your custom Pal</small>
                 </span>
-                {item.id === activeCustomPalId ? <Check size={16} /> : null}
+                {item.id === profileId ? <Check size={16} /> : null}
               </button>
             ))}
           </div>
@@ -1121,7 +1264,7 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
             }}
           >
             <Plus size={17} />
-            Create a Pal
+            Your Pal
           </button>
           <p className="studio-picker-note">
             Earlier answers keep the name of the Pal who wrote them.
@@ -1145,8 +1288,8 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
             className="studio-chat-button is-primary"
             onClick={() => void newConversation()}
           >
-            <Plus size={17} />
-            New conversation
+            <MessageSquareText size={17} />
+            All Pal conversations
           </button>
           <div className="studio-history-list">
             {openThreads.map((thread) => (
@@ -1168,6 +1311,25 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
           {!openThreads.length ? (
             <p>Your conversations will appear here after your first message.</p>
           ) : null}
+          {activeConversation &&
+            conversations
+              .filter(
+                (item) =>
+                  !item.archived &&
+                  item.id !== conversationId &&
+                  palIdentity(item) === palIdentity(activeConversation) &&
+                  composers[item.id]?.text,
+              )
+              .map((item) => (
+                <Link
+                  key={item.id}
+                  className="studio-chat-button"
+                  to="/studio/conversations/$conversationId"
+                  params={{ conversationId: item.id }}
+                >
+                  Earlier draft · {composers[item.id].text.slice(0, 65)}
+                </Link>
+              ))}
           {activeConversation ? (
             <div className="studio-history-controls">
               <button type="button" className="studio-chat-button" onClick={() => void rename()}>
@@ -1209,12 +1371,64 @@ export function StudioAssistant({ conversationId }: { conversationId?: string })
                 <button
                   type="button"
                   className="studio-chat-button"
-                  onClick={() => void scheduleRecommendation(item)}
+                  disabled={scheduling}
+                  aria-expanded={planning?.title === item.title}
+                  onClick={() => {
+                    const date = new Date();
+                    date.setDate(date.getDate() + 7);
+                    date.setHours(9, 0, 0, 0);
+                    setPlanning(
+                      planning?.title === item.title
+                        ? undefined
+                        : { title: item.title, time: localPlanTime(date.toISOString()) },
+                    );
+                  }}
                 >
                   <CalendarPlus size={15} />
-                  Plan next week
+                  Plan a post
                 </button>
               </div>
+              {planning?.title === item.title && (
+                <form
+                  className="mt-4 grid gap-3"
+                  onSubmit={(event) => void scheduleRecommendation(event, item)}
+                >
+                  <label>
+                    Channel
+                    <select
+                      name="channel"
+                      required
+                      disabled={scheduling}
+                      className="mt-1 block w-full rounded-xl border border-border bg-background p-2"
+                    >
+                      {[...new Set([...(brand?.platforms || []), ...postChannels])]
+                        .filter(Boolean)
+                        .map((channel) => (
+                          <option key={channel}>{channel}</option>
+                        ))}
+                    </select>
+                  </label>
+                  <label>
+                    Date and time
+                    <input
+                      name="time"
+                      type="datetime-local"
+                      required
+                      defaultValue={planning.time}
+                      disabled={scheduling}
+                      className="mt-1 block w-full min-w-0 rounded-xl border border-border bg-background p-2"
+                    />
+                  </label>
+                  <small>Only a plan will be saved. Nothing will be published.</small>
+                  <button
+                    className="studio-chat-button is-primary"
+                    type="submit"
+                    disabled={scheduling}
+                  >
+                    {scheduling ? "Saving…" : "Add to calendar"}
+                  </button>
+                </form>
+              )}
             </article>
           ))}
           {!latestResponse ? (

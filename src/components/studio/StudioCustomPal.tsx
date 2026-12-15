@@ -6,8 +6,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { palDirectory, palList } from "@/lib/pal-directory";
 import type { PalName } from "@/lib/studio-model";
 import { useStudio } from "./StudioProvider";
+import { useNavigate } from "@tanstack/react-router";
+export { StudioYourPal as StudioCustomPal } from "./StudioYourPal";
 
-export function StudioCustomPal({
+export function StudioAdditionalPal({
   open,
   onClose,
   returnFocusTo,
@@ -16,8 +18,15 @@ export function StudioCustomPal({
   onClose: () => void;
   returnFocusTo?: RefObject<HTMLButtonElement | null>;
 }) {
-  const { saveCustomPal, selectCustomPal, uploadPalAvatar, generatePalAvatar, resolvePalAvatar } =
-    useStudio();
+  const navigate = useNavigate();
+  const {
+    saveCustomPal,
+    selectCustomPal,
+    uploadPalAvatar,
+    generatePalAvatar,
+    resolvePalAvatar,
+    startConversation,
+  } = useStudio();
   const [name, setName] = useState("");
   const [personality, setPersonality] = useState("");
   const [appearance, setAppearance] = useState("");
@@ -95,6 +104,9 @@ export function StudioCustomPal({
       if (!mounted.current) return;
       await selectCustomPal(profile.id);
       if (!mounted.current) return;
+      const conversationId = await startConversation(profile.base_pal, undefined, profile.id);
+      if (!mounted.current) return;
+      await navigate({ to: "/studio/conversations/$conversationId", params: { conversationId } });
       toast.success(`${profile.name} is ready to work with you.`);
       onClose();
       savedProfileId.current = undefined;

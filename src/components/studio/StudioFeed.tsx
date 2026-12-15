@@ -228,15 +228,24 @@ function FeedThread({ post, index }: { post: StudioFeedPost; index: number }) {
         disabled={!!pending}
         onClick={() =>
           void action("develop", async () => {
-            const id = await startConversation(post.author.pal || "kiana", post.title.slice(0, 80));
+            const id = await startConversation(
+              post.author.pal || "kiana",
+              post.title.slice(0, 80),
+              post.author.profileId,
+            );
             setConversationDrafts((current) => ({
               ...current,
               [id]: {
-                text: `Help me develop this for my business: ${post.title}\n${post.body}`.slice(
-                  0,
-                  2900,
-                ),
-                files: [],
+                text: [
+                  current[id]?.text,
+                  `Help me develop this for my business: ${post.title}\n${post.body}`.slice(
+                    0,
+                    2900,
+                  ),
+                ]
+                  .filter(Boolean)
+                  .join("\n\n"),
+                files: current[id]?.files || [],
               },
             }));
             await navigate({

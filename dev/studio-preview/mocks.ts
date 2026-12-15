@@ -15,6 +15,15 @@ export const createStudioSubscriptionCheckout = unavailable;
 export const SUPABASE_URL = "http://127.0.0.1/synthetic-preview";
 export const SUPABASE_PUBLISHABLE_KEY = "synthetic-preview-no-access";
 export const supabase = {
+  channel: () => ({
+    on() {
+      return this;
+    },
+    subscribe() {
+      return this;
+    },
+  }),
+  removeChannel: async () => "ok",
   auth: {
     getSession: async () => ({ data: { session: null }, error: null }),
     getUser: async () => ({ data: { user: null }, error: null }),

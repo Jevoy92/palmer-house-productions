@@ -1,3 +1,6 @@
+import { chooseBusiness, workspaceKey, type StudioBusiness } from "@/lib/studio-workspaces";
+import { studioVoicePath } from "@/lib/studio-pal-inbox";
+import { brandReady, setupPending } from "@/lib/studio-brand-setup";
 import { recoverReplyRequest, palProgressText } from "@/lib/studio-reply-recovery";
 import { prepareAssetUpdate } from "@/lib/studio-asset-update";
 import { studioAuthReturnUrl } from "@/lib/public-journey";
@@ -101,12 +104,36 @@ export type ConversationIntake = {
     label: string;
     summary: string;
     byte_size: number;
+    storage_path?: string | null;
   };
   /** Readable text we pulled out of it, already length-bounded. */
   text: string;
 };
 
 export type ConversationDraft = { text: string; files: ConversationIntake[] };
+type PalRequestOptions = {
+  webResearch?: boolean;
+  onProgress?: (text: string) => void;
+  voicePath?: string | null;
+};
+type DraftMap = Record<string, ConversationDraft>;
+
+// Only plain, unsent text follows this tab through a refresh or business switch.
+// Attachments, voice transcripts and recovery credentials stay out of this cache.
+function resumeComposers(scope: string) {
+  try {
+    const entries = Object.entries(
+      JSON.parse(sessionStorage.getItem("studio.composers.v1:" + scope) || "{}") ?? {},
+    );
+    return Object.fromEntries(
+      entries.flatMap(([id, text]) =>
+        typeof text === "string" && text.trim() ? [[id, { text, files: [] }]] : [],
+      ),
+    ) as DraftMap;
+  } catch {
+    return {};
+  }
+}
 
 /** How many messages load at once when opening or scrolling back a thread. */
 const MESSAGE_PAGE = 30;
@@ -171,6 +198,8 @@ export type StudioContextValue = {
   user: User | null;
   profile: Profile | null;
   workspace: Workspace | null;
+  businesses: StudioBusiness[];
+  switchBusiness: (id: string) => Promise<void>;
   subscription: Subscription | null;
   brand: Brand | null;
   brandReferences: BrandReference[];
@@ -234,15 +263,14 @@ export type StudioContextValue = {
     question: string,
     pal: PalName,
     conversationId?: string,
-    options?: { webResearch?: boolean; onProgress?: (text: string) => void },
+    options?: PalRequestOptions,
   ) => Promise<AssistantResponse>;
-  startConversation: (pal: PalName, title?: string) => Promise<string>;
+  startConversation: (pal: PalName, title?: string, profileId?: string) => Promise<string>;
   openConversation: (id: string) => Promise<void>;
   clearConversation: () => void;
   loadOlderMessages: () => Promise<void>;
   renameConversation: (id: string, title: string) => Promise<void>;
   archiveConversation: (id: string, archived?: boolean) => Promise<void>;
-  setConversationPal: (id: string, pal: PalName) => Promise<void>;
   updateVideoProgress: (itemKey: string, status: string, campaignId?: string) => Promise<void>;
   createCampaign: (values: {
     title: string;
@@ -326,6 +354,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [businesses, setBusinesses] = useState<StudioBusiness[]>([]);
+  const selectedBusiness = useRef<{ user: string; id: string } | null>(null);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [brand, setBrand] = useState<Brand | null>(null);
   const [brandReferences, setBrandReferences] = useState<BrandReference[]>([]);
@@ -339,9 +369,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
   const [conversationMessages, setConversationMessages] = useState<AssistantMessage[]>([]);
   const pendingReplyMessage = useRef<AssistantMessage | null>(null);
-  const [conversationDrafts, setConversationDrafts] = useState<Record<string, ConversationDraft>>(
-    {},
-  );
+  const [composers, setComposers] = useState<{ scope: string | null; drafts: DraftMap }>({
+    scope: null,
+    drafts: {},
+  });
   const [conversationLoading, setConversationLoading] = useState(false);
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [videoProgress, setVideoProgress] = useState<VideoProgress[]>([]);
@@ -358,6 +389,32 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const memoryScope = session && workspace ? `${session.user.id}:${workspace.id}` : null;
   const memoryScopeRef = useRef(memoryScope);
   memoryScopeRef.current = memoryScope;
+  const conversationDrafts = composers.scope === memoryScope ? composers.drafts : {};
+  const setConversationDrafts = useCallback<Dispatch<SetStateAction<DraftMap>>>(
+    (update) => {
+      setComposers((current) => {
+        if (!memoryScope || current.scope !== memoryScope) return current;
+        return {
+          scope: memoryScope,
+          drafts: typeof update === "function" ? update(current.drafts) : update,
+        };
+      });
+    },
+    [memoryScope],
+  );
+  useEffect(() => {
+    if (!composers.scope || composers.scope !== memoryScope) return;
+    const key = "studio.composers.v1:" + composers.scope;
+    const entries = Object.entries(composers.drafts)
+      .filter(([, draft]) => draft.text.trim() && !draft.files.length)
+      .map(([id, draft]) => [id, draft.text]);
+    try {
+      if (entries.length) sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(entries)));
+      else sessionStorage.removeItem(key);
+    } catch {
+      // In-memory editing remains available in restricted browser sessions.
+    }
+  }, [composers, memoryScope]);
   const loadedMemory = memoryState?.scope === memoryScope ? memoryState.snapshot : null;
   const workspaceMemories = loadedMemory?.entries || [];
   const legacyMemory = loadedMemory?.legacy || {};
@@ -467,6 +524,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setFeedReactions([]);
         setRecoveryError(null);
         setProfile(null);
+        selectedBusiness.current = null;
+        setBusinesses([]);
         setWorkspace(null);
         setSubscription(null);
         setBrand(null);
@@ -479,7 +538,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setAssistantMessages([]);
         setConversations([]);
         clearConversation();
-        setConversationDrafts({});
+        setComposers({ scope: null, drafts: {} });
+        const previousUser = sessionUserRef.current;
+        if (previousUser) {
+          try {
+            for (const key of Object.keys(sessionStorage)) {
+              if (key.startsWith("studio.composers.v1:" + previousUser + ":"))
+                sessionStorage.removeItem(key);
+            }
+          } catch {
+            /* Storage may be disabled. */
+          }
+        }
         setCampaignOutputs({});
         setVideoProgress([]);
         setServiceRequests([]);
@@ -493,18 +563,44 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
           supabase
             .from("workspace_members")
-            .select("workspace_id, role")
+            .select("workspace_id, role, workspaces(name)")
             .eq("user_id", userId)
-            .order("created_at")
-            .limit(1)
-            .maybeSingle(),
+            .order("created_at"),
         ]);
         if (profileResult.error) throw profileResult.error;
         if (membershipResult.error) throw membershipResult.error;
         if (request !== loadRequest.current) return;
         setProfile(profileResult.data);
-        const workspaceId = membershipResult.data?.workspace_id;
+        const choices = membershipResult.data
+          .map((item) => ({
+            id: item.workspace_id,
+            name: item.workspaces?.name || "Studio workspace",
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+        setBusinesses(choices);
+        // Pin this tab while a project is open. Another tab changing its default
+        // must never redirect an in-flight edit into a different business.
+        const key = workspaceKey(userId);
+        let preferred =
+          selectedBusiness.current?.user === userId ? selectedBusiness.current.id : null;
+        if (!preferred) {
+          try {
+            preferred = sessionStorage.getItem(key) || localStorage.getItem(key);
+          } catch {
+            /* Show the chooser. */
+          }
+        }
+        const workspaceId = chooseBusiness(choices, preferred)?.id;
+        if (workspaceId) selectedBusiness.current = { user: userId, id: workspaceId };
+        const scope = workspaceId ? userId + ":" + workspaceId : null;
+        if (recoveryScope.current !== scope) {
+          clearConversation();
+          setCampaignOutputs({});
+          setComposers({ scope, drafts: scope ? resumeComposers(scope) : {} });
+        }
         if (!workspaceId) {
+          recoveryScope.current = null;
+          recoveryRequest.current += 1;
           setWorkspace(null);
           setLoading(false);
           return;
@@ -565,15 +661,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             .from("assistant_messages")
             .select("*")
             .eq("workspace_id", workspaceId)
-            .order("created_at", { ascending: true })
-            .limit(80),
+            .order("created_at", { ascending: false })
+            .limit(100),
           supabase
             .from("conversations")
             .select("*")
             .eq("workspace_id", workspaceId)
             .order("last_message_at", { ascending: false, nullsFirst: false })
             .order("created_at", { ascending: false })
-            .limit(50),
+            .limit(1000),
           supabase.from("workspace_video_items").select("*").eq("workspace_id", workspaceId),
           supabase
             .from("service_requests")
@@ -607,7 +703,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setAssets(assetsResult.data || []);
         setCalendar(calendarResult.data || []);
         setIdeas(ideasResult.data || []);
-        setAssistantMessages(assistantResult.data || []);
+        setAssistantMessages([...(assistantResult.data || [])].reverse());
         setConversations(conversationsResult.data || []);
         setVideoProgress(videoProgressResult.data || []);
         setServiceRequests(serviceRequestsResult.data || []);
@@ -660,7 +756,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setFeedGenerationError(null);
       return;
     }
-    if (loading || !session || !workspace || feedVisit.current === scope) return;
+    if (
+      loading ||
+      !session ||
+      !workspace ||
+      feedVisit.current === scope ||
+      !brandReady(brand) ||
+      setupPending(brand)
+    )
+      return;
     feedVisit.current = scope;
     const attempt = ++feedAttempt.current;
     setFeedGenerating(true);
@@ -685,7 +789,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (attempt === feedAttempt.current && memoryScopeRef.current === scope)
           setFeedGenerating(false);
       });
-  }, [session, workspace, loading, loadRecoveryFor]);
+  }, [session, workspace, loading, loadRecoveryFor, brand]);
 
   const refresh = useCallback(async () => loadWorkspace(session, true), [loadWorkspace, session]);
   const retryWorkspace = useCallback(async () => {
@@ -754,6 +858,31 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   async function signOut() {
     await supabase.auth.signOut();
   }
+  async function switchBusiness(id: string) {
+    if (!session || !businesses.some((item) => item.id === id))
+      throw new Error("Choose a business you belong to.");
+    if (busy || sending.current)
+      throw new Error("Let the current request finish before switching businesses.");
+    const key = workspaceKey(session.user.id);
+    try {
+      sessionStorage.setItem(key, id);
+    } catch {
+      if (workspace)
+        throw new Error("Allow tab storage to switch businesses. Your current work is still open.");
+    }
+    try {
+      localStorage.setItem(key, id);
+    } catch {
+      /* The tab can still remember this choice. */
+    }
+    if (workspace) {
+      // Discard the old route and all workspace-specific component and media state.
+      window.location.assign("/studio");
+      return;
+    }
+    selectedBusiness.current = { user: session.user.id, id };
+    await loadWorkspace(session);
+  }
   async function createWorkspace(
     name: string,
     brandProfile?: {
@@ -787,7 +916,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const brandUpdate = await supabase
           .from("brand_profiles")
           .update({
-            business_name: name,
+            business_name: /^(?:https?:\/\/)?[^\s]+\.[a-z]{2,}/i.test(name) ? "" : name,
             creator_type: brandProfile.creatorType,
             primary_goal: brandProfile.primaryGoal,
             industry: brandProfile.industry || "",
@@ -800,12 +929,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
               onboarding_research: {
                 status: "pending",
                 requestId: crypto.randomUUID(),
-                query: (
-                  brandProfile.website ||
-                  `${name} ${brandProfile.industry || ""} ${brandProfile.description || ""}`
-                )
-                  .trim()
-                  .slice(0, 500),
+                query: (brandProfile.website || name).trim().slice(0, 500),
               },
             },
           })
@@ -956,30 +1080,25 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       throw new Error(payload.error || "We could not read that file.");
     return { attachment: payload.attachment, text: payload.text || "" };
   }
-  async function startConversation(pal: PalName, title?: string) {
-    if (!workspace) throw new Error("Create a workspace first.");
-    if (!session) throw new Error("Sign in first.");
-    const request = ++conversationRequest.current;
-    const result = await supabase
-      .from("conversations")
-      .insert({
-        workspace_id: workspace.id,
-        created_by: session.user.id,
-        title: title || "New conversation",
-        pal,
-      })
-      .select()
-      .single();
-    if (result.error) throw result.error;
-    setConversations((current) => [result.data, ...current]);
-    if (request === conversationRequest.current) {
-      activeConversationRef.current = result.data;
-      messagesRef.current = [];
-      setActiveConversation(result.data);
-      setConversationMessages([]);
-      setHasOlderMessages(false);
-    }
-    return result.data.id;
+  async function startConversation(pal: PalName, _title?: string, profileId?: string) {
+    if (!workspace || !session) throw new Error("Connect your workspace first.");
+    const scope = memoryScope;
+    const result = await supabase.rpc("ensure_studio_pal_conversation", {
+      wid: workspace.id,
+      base_pal: pal,
+      ...(profileId ? { profile_id: profileId } : {}),
+    });
+    if (result.error) throw new Error(result.error.message);
+    const row: Conversation = Array.isArray(result.data) ? result.data[0] : result.data;
+    if (!row || row.workspace_id !== workspace.id || memoryScopeRef.current !== scope)
+      throw new Error("Reopen this conversation in its original workspace.");
+    // Resolving a handoff must not replace whichever chat is on screen.
+    setConversations((current) =>
+      current.some((item) => item.id === row.id)
+        ? current.map((item) => (item.id === row.id ? row : item))
+        : [row, ...current],
+    );
+    return row.id;
   }
 
   const openConversation = useCallback(
@@ -1000,14 +1119,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             .eq("id", id)
             .eq("workspace_id", workspace.id)
             .maybeSingle(),
-          // Newest first so the page we load is the part the member wants to see;
-          // reversed below for display.
-          supabase
-            .from("assistant_messages")
-            .select("*")
-            .eq("conversation_id", id)
-            .order("created_at", { ascending: false })
-            .limit(MESSAGE_PAGE + 1),
+          supabase.rpc("studio_pal_history", {
+            wid: workspace.id,
+            thread_id: id,
+            page_offset: 0,
+            page_size: MESSAGE_PAGE + 1,
+          }),
         ]);
         if (conversation.error) throw conversation.error;
         if (messages.error) throw messages.error;
@@ -1035,21 +1152,25 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (!activeConversation || !conversationMessages.length) return;
     if (conversationLoading) return;
     const request = conversationRequest.current;
-    const oldest = conversationMessages[0];
+    if (!workspace) return;
     setConversationLoading(true);
     try {
-      const result = await supabase
-        .from("assistant_messages")
-        .select("*")
-        .eq("conversation_id", activeConversation.id)
-        .lt("created_at", oldest.created_at)
-        .order("created_at", { ascending: false })
-        .limit(MESSAGE_PAGE + 1);
+      const result = await supabase.rpc("studio_pal_history", {
+        wid: workspace.id,
+        thread_id: activeConversation.id,
+        page_offset: conversationMessages.filter(
+          (row) => row.id !== pendingReplyMessage.current?.id,
+        ).length,
+        page_size: MESSAGE_PAGE + 1,
+      });
       if (result.error) throw result.error;
       if (request !== conversationRequest.current) return;
       const rows = result.data || [];
       const page = rows.slice(0, MESSAGE_PAGE).reverse();
-      setConversationMessages((current) => [...page, ...current]);
+      setConversationMessages((current) => {
+        const existing = new Set(current.map((item) => item.id));
+        return [...page.filter((item) => !existing.has(item.id)), ...current];
+      });
       setHasOlderMessages(rows.length > MESSAGE_PAGE);
     } finally {
       if (request === conversationRequest.current) setConversationLoading(false);
@@ -1081,19 +1202,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (archived && activeConversationRef.current?.id === id) clearConversation();
   }
 
-  /**
-   * Changing Pal keeps the thread and every previous message intact — earlier
-   * replies stay attributed to whoever actually said them.
-   */
-  async function setConversationPal(id: string, pal: PalName) {
-    await patchConversation(id, { pal });
-  }
-
   async function askPal(
     question: string,
     pal: PalName,
     conversationId?: string,
-    options?: { webResearch?: boolean; onProgress?: (text: string) => void },
+    options?: PalRequestOptions,
   ) {
     if (!workspace || !brand) throw new Error("Finish Brand DNA before asking for guidance.");
     if (!session) throw new Error("Sign in first.");
@@ -1104,10 +1217,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     let optimisticId: string | null = null;
     try {
-      const threadId =
-        conversationId ||
-        activeConversationRef.current?.id ||
-        (await startConversation(pal, titleFromMessage(question)));
+      const threadId = conversationId || (await startConversation(pal, titleFromMessage(question)));
       setActiveReply({ conversationId: threadId, progress: "Getting your question ready…" });
       const recoveryKey = `studio.reply:${session.user.id}:${workspace.id}:${threadId}`;
       const request = {
@@ -1118,9 +1228,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         question,
         pal,
         webResearch: options?.webResearch ?? true,
-        ...(settings?.active_pal_profile_id
-          ? { palProfileId: settings.active_pal_profile_id }
-          : {}),
       };
       const recovery = await recoverReplyRequest(sessionStorage, recoveryKey, request);
       const userMessage: AssistantMessage = {
@@ -1131,7 +1238,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         role: "user",
         pal,
         body: question,
-        metadata: {},
+        metadata: studioVoicePath(workspace.id, options?.voicePath)
+          ? { voice_path: options.voicePath }
+          : {},
         created_at: new Date().toISOString(),
       };
       optimisticId = userMessage.id;
@@ -1208,8 +1317,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         notifyCreditBalance();
       });
       const response: AssistantResponse = generated.response;
-      if (sessionUserRef.current !== session.user.id)
-        throw new Error("Sign in again to continue this conversation.");
+      if (sessionUserRef.current !== session.user.id || memoryScopeRef.current !== memoryScope)
+        throw new Error("Reopen the original workspace to continue this conversation.");
       // One insert saves the exchange atomically. A failed assistant write must
       // never leave a saved user row that gets duplicated when the member retries.
       const saved = await supabase
@@ -1248,6 +1357,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       } catch {
         /* Saved exchange remains authoritative. */
       }
+      if (memoryScopeRef.current !== memoryScope) return response;
       const mergeExchange = (current: AssistantMessage[]) => [
         ...current.filter((item) => item.id !== userMessage.id),
         ...stored.filter(
@@ -1268,7 +1378,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const updated = await supabase
           .from("conversations")
           .update({
-            pal,
             last_message_at:
               stored.find((item) => item.role === "assistant")?.created_at ||
               new Date().toISOString(),
@@ -1747,7 +1856,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       data: {
         ...recoveryAuth(),
         ...values,
-        palProfileId: values.palProfileId || settings?.active_pal_profile_id || undefined,
       },
     });
     if (activeConversationRef.current?.id === values.conversationId) {
@@ -1765,7 +1873,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         ...requestAuth,
         artifact: {
           ...values,
-          palProfileId: values.palProfileId || settings?.active_pal_profile_id || undefined,
+          palProfileId: values.conversationId
+            ? values.palProfileId
+            : values.palProfileId || settings?.active_pal_profile_id || undefined,
           pal: values.pal || (settings?.preferred_pal as PalName) || "kiana",
         },
       },
@@ -1843,6 +1953,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }
 
   const value: StudioContextValue = {
+    businesses,
+    switchBusiness,
     workspaceMemories,
     legacyMemory,
     memoryLoading,
@@ -1923,7 +2035,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     loadOlderMessages,
     renameConversation,
     archiveConversation,
-    setConversationPal,
     updateVideoProgress,
     createCampaign,
     suggestDirections,

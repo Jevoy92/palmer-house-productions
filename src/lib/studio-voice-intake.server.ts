@@ -44,7 +44,7 @@ export async function intakeStudioVoice(input: {
   const readSaved = async (id: string) => {
     const saved = await admin
       .from("conversation_attachments")
-      .select("id,kind,label,summary,byte_size,extracted_text")
+      .select("id,kind,label,summary,byte_size,extracted_text,storage_path")
       .eq("workspace_id", input.workspaceId)
       .eq("id", id)
       .single();

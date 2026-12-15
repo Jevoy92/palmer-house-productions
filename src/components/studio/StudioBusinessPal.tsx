@@ -1,156 +1,66 @@
 import { useRef, useState } from "react";
-import { useStudio } from "./StudioProvider";
-import { StudioCreditCost, StudioCreditPanel } from "./StudioCredits";
 import { Link } from "@tanstack/react-router";
-import { Sparkles, Check, RefreshCw } from "lucide-react";
-import { useStudioMotion } from "./studio-motion";
+import { Sparkles, Plus } from "lucide-react";
+import { useStudio } from "./StudioProvider";
+import { StudioCreditPanel } from "./StudioCredits";
+import { StudioAdditionalPal, StudioCustomPal } from "./StudioCustomPal";
+import { savedPal } from "@/lib/studio-pal-editor";
 import { useBrandLogo } from "./StudioBrandIdentity";
-type Candidate = { storagePath: string; url: string; name: string; description: string };
+
 export function StudioBusinessPal() {
-  const { brand, workspace, session, refresh, assets } = useStudio();
-  const details = brand?.brand_details as Record<string, unknown> | undefined;
-  const existing = details?.business_pal as { name?: string; description?: string } | undefined;
-  const [name, setName] = useState(
-    existing?.name || `${(brand?.business_name || "My business").slice(0, 45)} Pal`,
-  );
-  const [description, setDescription] = useState("");
-  const [candidate, setCandidate] = useState<Candidate | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const version = useRef(brand?.updated_at);
-  const request = useRef<{ key: string; id: string } | null>(null);
+  const { brand, workspace, customPals, user } = useStudio();
+  const [editor, setEditor] = useState<"your" | "additional" | null>(null);
+  const edit = useRef<HTMLButtonElement>(null);
+  const add = useRef<HTMLButtonElement>(null);
+  const saved = savedPal(workspace?.id || "", brand?.updated_at || "", brand?.brand_details);
+  const profile = customPals.find((item) => item.id === saved.profileId);
   const logo = useBrandLogo();
-  const { reduceMotion } = useStudioMotion();
-  async function api(action: string, extra: Record<string, unknown>) {
-    const response = await fetch("/api/studio/mobile", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${session?.access_token}`,
-      },
-      body: JSON.stringify({ version: 1, workspaceId: workspace?.id, action, ...extra }),
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Your Pal could not be updated.");
-    return result;
-  }
-  async function generate() {
-    if (busy) return;
-    setBusy(true);
-    setMessage("Kiana is shaping your business Pal…");
-    try {
-      const text =
-        description.trim() ||
-        `Create a friendly business mascot inspired by ${brand?.business_name}. Dress them for the work described in our Brand Identity, with relevant small accessories.`;
-      const key = JSON.stringify([name, text]);
-      if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
-      const value = await api("businessPal", {
-        requestId: request.current.id,
-        palDesign: { name, description: text },
-      });
-      setCandidate(value);
-      version.current = brand?.updated_at;
-      setMessage("Your new look is ready. Choose it to use it across your Studio.");
-      window.dispatchEvent(new Event("studio:credits-changed"));
-    } catch (e) {
-      setMessage((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function save() {
-    if (!candidate || busy) return;
-    setBusy(true);
-    try {
-      await api("saveBusinessPal", {
-        palDesign: {
-          name: candidate.name,
-          description: candidate.description,
-          path: candidate.storagePath,
-          expectedUpdatedAt: version.current,
-        },
-      });
-      await refresh();
-      setMessage("Your business Pal is saved across your Studio.");
-      setCandidate(null);
-      request.current = null;
-    } catch (e) {
-      setMessage((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const portrait = profile?.avatar_url || (saved.draft.path && logo);
   return (
-    <section className="vi-business-pal" data-reduced-motion={reduceMotion}>
+    <section className="vi-business-pal your-pal-summary">
       <div className="vi-business-pal-copy">
-        <small>YOUR OWN CREATIVE COMPANION</small>
-        <h2>{existing ? "Give your Pal a new look." : "Meet your business, with personality."}</h2>
+        <small>YOUR PAL</small>
+        <h2>{saved.draft.path ? saved.draft.name : "Create your own Pal"}</h2>
         <p>
-          {!details?.logo_reference_id && assets.length >= 3
-            ? "You have started building your library. Let’s give your business a recognizable face."
-            : "Describe your Pal in your own words. Kiana will help shape their look."}
+          Choose a look, color and personality. Your Pal can use your Brand Identity, saved memories
+          and relevant conversations in this workspace.
         </p>
-        <label>
-          Pal name
-          <input maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label>
-          {existing ? "What would you like to change?" : "What should your Pal look like?"}
-          <textarea
-            maxLength={1200}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="A warm renovation expert in a charcoal work apron, with cedar swatches and a small pencil behind one ear…"
-          />
-        </label>
-        <div className="vi-pal-prompts">
-          {[
-            "Dress them for my business",
-            "Add an accessory from my work",
-            "Make their colors match my brand",
-          ].map((text) => (
-            <button key={text} onClick={() => setDescription(text)}>
-              {text}
-            </button>
-          ))}
-        </div>
-        <StudioCreditCost operation="avatar" />
         <button
-          className="vi-primary"
-          disabled={busy || !name.trim() || !brand}
-          onClick={() => void generate()}
+          type="button"
+          ref={edit}
+          className="primary-action"
+          onClick={() => setEditor("your")}
         >
-          {busy ? <RefreshCw size={16} /> : <Sparkles size={16} />}{" "}
-          {busy ? "Creating your Pal…" : candidate ? "Try this direction" : "Generate a preview"}
+          <Sparkles size={16} />
+          {saved.draft.path ? "Edit Your Pal" : "Create Your Pal"}
         </button>
-        <p role="status">{message}</p>
+        <button
+          type="button"
+          ref={add}
+          className="secondary-action"
+          onClick={() => setEditor("additional")}
+        >
+          <Plus size={16} /> Create a separate Pal
+        </button>
       </div>
-      <div className="vi-business-pal-preview">
-        {candidate?.url || logo ? (
-          <img
-            className="vi-living-portrait"
-            src={candidate?.url || logo || ""}
-            alt={candidate?.name || existing?.name || "Your current identity"}
-          />
+      <div className="vi-business-pal-preview" style={{ borderColor: saved.draft.color }}>
+        {portrait ? (
+          <img src={portrait} alt={saved.draft.name} />
         ) : (
-          <div className="vi-pal-silhouette">
-            <Sparkles size={46} />
-            <span>Your Pal starts here</span>
-          </div>
-        )}
-        <strong>{candidate?.name || existing?.name || "Your business Pal"}</strong>
-        <p>
-          {candidate
-            ? "New look · not selected yet"
-            : "Your selected identity stays until you change it."}
-        </p>
-        {candidate && (
-          <button className="vi-primary" disabled={busy} onClick={() => void save()}>
-            <Check size={16} />
-            Use this Pal
-          </button>
+          <Sparkles size={48} aria-hidden />
         )}
       </div>
+      <StudioCustomPal
+        open={editor === "your"}
+        onClose={() => setEditor(null)}
+        returnFocusTo={edit}
+      />
+      <StudioAdditionalPal
+        key={`${user?.id}:${workspace?.id}`}
+        open={editor === "additional"}
+        onClose={() => setEditor(null)}
+        returnFocusTo={add}
+      />
     </section>
   );
 }

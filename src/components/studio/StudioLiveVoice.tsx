@@ -5,17 +5,18 @@ import { Mic, MicOff, PhoneOff, Volume2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { startRecording, type Recorder } from "@/lib/audio-wav";
-import { palDirectory } from "@/lib/pal-directory";
+import { palDirectory, type PalProfile } from "@/lib/pal-directory";
 import type { PalName } from "@/lib/studio-model";
 import { studioErrorMessage } from "@/lib/studio-error-message";
 import { useStudio, type ConversationIntake } from "./StudioProvider";
 
 type Pending = { file: File; id: string; intake?: ConversationIntake };
-export function StudioLiveVoice({ pal, disabled }: { pal: PalName; disabled?: boolean }) {
+type VoiceProps = { pal: PalName; disabled?: boolean; profileId?: string; guide?: PalProfile };
+export function StudioLiveVoice(props: VoiceProps) {
   const { workspace } = useStudio();
-  return <VoiceConversation key={`${workspace?.id}:${pal}`} pal={pal} disabled={disabled} />;
+  return <VoiceConversation key={`${workspace?.id}:${props.profileId || props.pal}`} {...props} />;
 }
-function VoiceConversation({ pal, disabled }: { pal: PalName; disabled?: boolean }) {
+function VoiceConversation({ pal, disabled, profileId, guide }: VoiceProps) {
   const { startConversation, askPal, uploadConversationFile, setConversationDrafts } = useStudio();
   const [open, setOpen] = useState(false);
   const [thread, setThread] = useState<string | null>(null);
@@ -38,7 +39,7 @@ function VoiceConversation({ pal, disabled }: { pal: PalName; disabled?: boolean
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
   const waiting = useRef<Pending | null>(null);
-  const person = palDirectory[pal];
+  const person = guide || palDirectory[pal];
   function clearRecorder() {
     if (timer.current) clearInterval(timer.current);
     timer.current = null;
@@ -156,7 +157,7 @@ function VoiceConversation({ pal, disabled }: { pal: PalName; disabled?: boolean
       if (!threadRef.current) {
         working.current = true;
         setBusy(true);
-        const id = await startConversation(pal, `Voice with ${person.name}`);
+        const id = await startConversation(pal, undefined, profileId);
         if (!mounted.current) return;
         threadRef.current = id;
         setThread(id);
@@ -211,7 +212,17 @@ function VoiceConversation({ pal, disabled }: { pal: PalName; disabled?: boolean
       waiting.current = value;
       setPending(value);
       setQuestion(intake.text);
-      setConversationDrafts((all) => ({ ...all, [id]: { text: intake.text, files: [intake] } }));
+      setConversationDrafts((all) =>
+        all[id]?.files.includes(intake)
+          ? all
+          : {
+              ...all,
+              [id]: {
+                text: [all[id]?.text, intake.text].filter(Boolean).join("\n\n"),
+                files: [...(all[id]?.files || []), intake],
+              },
+            },
+      );
       if (!intake.text.trim())
         throw new Error(
           "No clear speech was found. Keep your recording and try again in a quieter spot.",
@@ -223,13 +234,21 @@ function VoiceConversation({ pal, disabled }: { pal: PalName; disabled?: boolean
       setStatus("Thinking it through and checking the web when useful…");
       const result = await askPal(intake.text, pal, id, {
         webResearch: true,
+        voicePath: intake.attachment.storage_path,
         onProgress: (text) => {
           if (mounted.current) setStatus(text);
         },
       });
       if (!mounted.current) return;
       setAnswer(result.reply);
-      setConversationDrafts((all) => ({ ...all, [id]: { text: "", files: [] } }));
+      setConversationDrafts((all) => {
+        const draft = all[id];
+        if (!draft || !draft.files.includes(intake)) return all;
+        const text = draft.text.endsWith(intake.text)
+          ? draft.text.slice(0, -intake.text.length).trimEnd()
+          : draft.text;
+        return { ...all, [id]: { text, files: draft.files.filter((file) => file !== intake) } };
+      });
       waiting.current = null;
       setPending(null);
       if (running.current) {

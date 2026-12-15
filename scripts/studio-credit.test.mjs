@@ -45,7 +45,7 @@ function loader(overrides = {}, env = {}) {
   }
   return load;
 }
-function runtime(reserveError = false) {
+function runtime(reserveError = false, onFinish) {
   const events = [];
   const admin = {
     from() {
@@ -68,7 +68,8 @@ function runtime(reserveError = false) {
       if (name === "reserve_studio_credits")
         return reserveError
           ? { error: { message: "Not enough Studio credits" } }
-          : { data: "usage-1" };
+          : { data: "usage-" + events.length };
+      if (onFinish) return onFinish(args);
       return { data: null };
     },
   };
@@ -133,6 +134,48 @@ test("failed output releases customer credits but retains provider cost estimate
   );
   assert.equal(events[1].args.outcome, "released");
   assert.ok(events[1].args.provider_cost > 0.1);
+});
+test("an uncertain research save keeps only the research hold, releasing the unused idea", async () => {
+  const { api, events } = runtime();
+  await assert.rejects(
+    api.withStudioCredits(auth, "automatic_idea", async () =>
+      api.withStudioCredits(auth, "analysis", async () => {
+        throw new api.StudioCreditReconciliationError("Research save pending");
+      }),
+    ),
+    /Research save pending/,
+  );
+  assert.deepEqual(
+    events.map((e) => e.args.operation_name || [e.args.usage_id, e.args.outcome]),
+    ["directions", "analysis", ["usage-1", "released"]],
+  );
+});
+test("lost settlement responses retry only the same finalization, never the AI or reservation", async () => {
+  for (const outcome of ["released", "completed"]) {
+    let work = 0,
+      attempts = 0;
+    const { api, events } = runtime(false, () => {
+      if (++attempts === 1) {
+        if (outcome === "released") throw Error("Connection dropped");
+        return { status: 503, error: { message: "Temporarily unavailable" } };
+      }
+      return { data: null };
+    });
+    const request = api.withStudioCredits(auth, "automatic_idea", async () => {
+      work++;
+      if (outcome === "released") throw Error("Duplicate idea");
+      return "saved";
+    });
+    if (outcome === "released") await assert.rejects(request, /Duplicate idea/);
+    else assert.equal(await request, "saved");
+    assert.equal(work, 1);
+    assert.deepEqual(
+      events.map((e) => e.name),
+      ["reserve_studio_credits", "finish_studio_credits", "finish_studio_credits"],
+    );
+    assert.equal(events[1].args.outcome, outcome);
+    assert.deepEqual(events[2].args, events[1].args);
+  }
 });
 test("unpriced model and model over operation budget are rejected before provider call", async () => {
   const { api } = runtime();

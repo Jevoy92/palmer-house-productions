@@ -51,6 +51,23 @@ async function action(
   if (result.error) throw new Error(result.error.message);
   return result.data as unknown as Record<string, unknown>;
 }
+// A competing Pal can claim the same title while generation is in progress.
+// A rejected write returns "paused" without a database error. Only finish the
+// paid stage after its draft or artwork has actually been accepted.
+async function saveGeneration(
+  wid: string,
+  actor: string,
+  stage: "draft" | "complete",
+  payload: Record<string, unknown>,
+) {
+  const result = await action(wid, actor, stage, payload);
+  if (result.status !== (stage === "draft" ? "image_pending" : "ready"))
+    throw new Error(
+      String(result.message || "This idea could not be saved. Review your ideas before retrying."),
+    );
+  return result;
+}
+
 // During a rolling release the previous RPC can still serve the existing feed.
 async function dailyAction(wid: string, actor: string, name: "daily_snapshot" | "daily_refill") {
   try {
@@ -144,6 +161,13 @@ export async function handleStudioInspiration(request: Request): Promise<Respons
     }
     if (input.action !== "prepare")
       return Response.json(await action(input.workspaceId, user.id, input.action, input));
+    // Previously deployed browser tabs send a passive prepare with daily=false
+    // (or no daily field). The existing iPhone daily edition uses daily=true.
+    if (!(input.requested ?? input.daily))
+      return Response.json({
+        status: "paused",
+        message: "Refresh Studio and choose Prepare to request new ideas. No credits were used.",
+      });
     const brand = await client
       .from("brand_profiles")
       .select(
@@ -197,7 +221,7 @@ export async function handleStudioInspiration(request: Request): Promise<Respons
               ]
             : [];
         });
-        const body = await withStudioCredits(auth, "automatic_idea", async () => {
+        const draft = await withStudioCredits(auth, "automatic_idea", async () => {
           const { parseStructured } = await import("./ai.server");
           const { sharedPalResearch, sharedResearchContext, sharedResearchRules } =
             await import("./studio-shared-research.server");
@@ -234,7 +258,7 @@ export async function handleStudioInspiration(request: Request): Promise<Respons
             ...generated.shots,
             ...recentStoryBeats.map((beat) => beat.opening),
           ]);
-          return {
+          const body = {
             ...generated,
             visual: taggedArtDirection(artStyle.id, generated.visual),
             research: {
@@ -244,28 +268,29 @@ export async function handleStudioInspiration(request: Request): Promise<Respons
               notice: research.notice,
             },
           };
-        });
-        const lanes = {
-          kiana: "spotlight",
-          kareem: "spotlight",
-          ryder: "reel",
-          raquel: "reel",
-          cyrus: "evergreen",
-          clara: "evergreen",
-          silas: "system",
-          samira: "system",
-        } as const;
-        body.lane = lanes[pal];
-        if (
-          Array.isArray(claim.recent) &&
-          claim.recent.some(
-            (title) => String(title).trim().toLowerCase() === body.title.trim().toLowerCase(),
+          const lanes = {
+            kiana: "spotlight",
+            kareem: "spotlight",
+            ryder: "reel",
+            raquel: "reel",
+            cyrus: "evergreen",
+            clara: "evergreen",
+            silas: "system",
+            samira: "system",
+          } as const;
+          body.lane = lanes[pal];
+          if (
+            Array.isArray(claim.recent) &&
+            claim.recent.some(
+              (title) => String(title).trim().toLowerCase() === body.title.trim().toLowerCase(),
+            )
           )
-        )
-          throw new Error(
-            "This idea is too close to an earlier one. Your Pal will find another angle.",
-          );
-        return Response.json(await action(input.workspaceId, user.id, "draft", { ...lease, body }));
+            throw new Error(
+              "This idea is too close to an earlier one. Your Pal will find another angle.",
+            );
+          return await saveGeneration(input.workspaceId, user.id, "draft", { ...lease, body });
+        });
+        return Response.json(draft);
       }
       const body = InspirationBrief.parse(claim.pending);
       // Upgrade pending legacy photographic directions before billing, and persist the choice for retry.
@@ -298,7 +323,7 @@ Use the campaign's actual topic and post argument below. If the earlier visual d
               "Your campaign artwork could not be saved. The brief is saved for retry.",
             );
           // Never delete on an ambiguous commit response: a completed idea may reference this image.
-          return await action(input.workspaceId, user.id, "complete", {
+          return await saveGeneration(input.workspaceId, user.id, "complete", {
             ...lease,
             id,
             image_path: path,

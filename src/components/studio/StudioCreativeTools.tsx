@@ -430,7 +430,9 @@ function IdeaSwipe({ ideas, open }: { ideas: Inspiration[]; open: (post: Inspira
           </Button>
         </>
       ) : (
-        <p>When your Pals finish preparing ideas, you can browse them here.</p>
+        <p>
+          Choose Prepare in My Ideas to create your first set. Then return here to swipe through it.
+        </p>
       )}
     </div>
   );

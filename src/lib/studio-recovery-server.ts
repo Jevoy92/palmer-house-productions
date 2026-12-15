@@ -498,10 +498,19 @@ export const reactToStudioFeed = createServerFn({ method: "POST" })
   });
 
 export const refreshStudioPalFeed = createServerFn({ method: "POST" })
-  .validator(StudioAuthSchema.extend({ mode: z.enum(["automatic", "manual"]).default("manual") }))
-  .handler(async ({ data }) =>
-    (await import("./studio-proactive.server")).generateProactiveFeed(data),
-  );
+  .validator(StudioAuthSchema.extend({ mode: z.enum(["automatic", "manual"]).optional() }))
+  .handler(async ({ data }) => {
+    // A cached browser may still ask for an automatic refresh when it opens.
+    if (data.mode !== "manual")
+      return {
+        status: "deferred" as const,
+        reason: "Choose Refresh Pal ideas to start a discussion.",
+      };
+    return (await import("./studio-proactive.server")).generateProactiveFeed({
+      ...data,
+      mode: data.mode,
+    });
+  });
 
 export const linkStudioCampaignToConversation = createServerFn({ method: "POST" })
   .validator(

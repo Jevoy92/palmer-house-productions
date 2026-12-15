@@ -134,7 +134,38 @@ export function beginStudioProviderCall(
   };
 }
 /** A saved result may exist after a network timeout; leave the debit reserved for reconciliation. */
-export class StudioCreditReconciliationError extends Error {}
+export class StudioCreditReconciliationError extends Error {
+  readonly usageId: string | undefined;
+  constructor(message: string, usageId = currentStudioUsageId()) {
+    super(message);
+    this.usageId = usageId;
+  }
+}
+
+// The database finalizer locks the usage row and ignores a previously settled
+// ID. A lost response can safely retry this exact outcome, never the debit or AI.
+async function finishUsage(
+  admin: ReturnType<typeof studioBillingAdmin>,
+  run: Run,
+  outcome: "completed" | "released",
+) {
+  const args = {
+    usage_id: run.id,
+    outcome,
+    provider_cost: run.calls.reduce((sum, row) => sum + row.estimatedCostUsd, 0),
+    provider_calls: run.calls,
+  };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const result = await admin.rpc("finish_studio_credits", args);
+      if (!result.error) return true;
+      if (result.status !== 0 && !(result.status >= 500)) return false;
+    } catch {
+      // A network disconnect may have happened after the transaction committed.
+    }
+  }
+  return false;
+}
 
 export async function withStudioCredits<T>(
   auth: { accessToken: string; workspaceId: string },
@@ -198,35 +229,29 @@ export async function withStudioCredits<T>(
   try {
     result = await context.run(run, work);
   } catch (error) {
-    if (error instanceof StudioCreditReconciliationError) {
+    // A nested research pass has its own reservation. If saving that pass is
+    // uncertain, keep its hold and release the unused parent idea or discussion.
+    if (
+      error instanceof StudioCreditReconciliationError &&
+      (!error.usageId || error.usageId === run.id)
+    ) {
       console.error("Studio usage needs reconciliation", { usageId: run.id });
       throw error;
     }
-    const released = await admin.rpc("finish_studio_credits", {
-      usage_id: run.id,
-      outcome: "released",
-      provider_cost: run.calls.reduce((sum, row) => sum + row.estimatedCostUsd, 0),
-      provider_calls: run.calls,
-    });
-    if (released.error) {
+    if (!(await finishUsage(admin, run, "released"))) {
       console.error("Studio credit release pending reconciliation", { usageId: run.id });
       throw new StudioCreditReconciliationError(
         operation === "transcription"
           ? "Your recording did not finish and its credit release is still being confirmed. Keep this recording and contact Palmer House before retrying."
           : "This request did not finish and its credit release is still being confirmed. Keep this request and contact Palmer House before starting another one.",
+        run.id,
       );
     }
     throw error;
   }
   // If the output is saved but bookkeeping fails, preserve the success and debit.
   // Never refund a completed artifact or invite a second paid generation.
-  const finished = await admin.rpc("finish_studio_credits", {
-    usage_id: run.id,
-    outcome: "completed",
-    provider_cost: run.calls.reduce((sum, row) => sum + row.estimatedCostUsd, 0),
-    provider_calls: run.calls,
-  });
-  if (finished.error)
+  if (!(await finishUsage(admin, run, "completed")))
     console.error("Studio credit completion pending reconciliation", { usageId: run.id });
   return result;
 }

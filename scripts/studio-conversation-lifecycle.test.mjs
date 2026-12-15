@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
+import { inspirationPals } from "../src/lib/studio-inspiration.ts";
 
 // Uses real React and the production components, with a separate Vite entry and
 // local-only service stubs. No app auth, Supabase instance, or AI endpoint loads.
@@ -22,7 +23,7 @@ const fixture = `
 export const fixture = window.studioFixture = {
   memberships:window.initialMemberships || [{workspace_id:'workspace',role:'owner',workspaces:{name:'Isolated fixture'}}],
   workspaceReads:[],
-  feedRuns:0, membershipError: false, insertError: false, responseError: false, responseDelay: 0,
+  feedModes:[], inspiration:[], membershipError: false, insertError: false, responseError: false, responseDelay: 0,
   ideas: [], uploads: [], directionError: false, assets: [], campaigns: [], assetUpdateError: false, campaignOutput: null,
   delays: {}, inserts: [], recentMessages: [], microphoneCancels: 0, permissionDelay: 0,
   messages: [], mobile: [], settings:{workspace_id:'workspace',preferred_pal:'raquel'}, conversations: [
@@ -113,7 +114,7 @@ async function rpc(name,args){
   fixture.conversations.push(row);
   return {data:{...row},error:null};
 }
-export const supabase={rpc,from:table=>new Query(table),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%221%22%20height=%221%22/%3E"},error:null}),upload:async(path,file)=>{fixture.uploads.push({path,name:file.name});return {data:{path},error:null};}})}, auth:{
+export const supabase={rpc,channel:()=>({on(){return this},subscribe(){}}),removeChannel(){},from:table=>new Query(table),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:"data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%221%22%20height=%221%22/%3E"},error:null}),upload:async(path,file)=>{fixture.uploads.push({path,name:file.name});return {data:{path},error:null};}})}, auth:{
   getSession:async()=>({data:{session},error:null}),
   onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),
 }};
@@ -121,6 +122,12 @@ export const response={reply:'A saved response.',headline:'One useful direction'
 const originalFetch=window.fetch.bind(window);
 const replies = new Map();
 window.fetch=async(url,options)=>{
+  if(url==='/api/studio/brand-logo') return Response.json({url:null});
+  if(url==='/api/studio/inspiration'){
+    const input=JSON.parse(options.body);
+    fixture.inspiration.push(input);
+    return Response.json(input.action==='snapshot' ? fixture.snapshot ?? {ideas:[],slots:[],daily:[]} : {status:'idle'});
+  }
   if(url!=='/api/studio/mobile') return originalFetch(url,options);
   const input=JSON.parse(options.body);
   fixture.mobile.push(input);
@@ -160,7 +167,7 @@ export const saveStudioPalProfile=unavailableRecovery,selectStudioPalProfile=una
   createStudioFeedPost=unavailableRecovery,commentOnStudioFeed=unavailableRecovery,
   reactToStudioFeed=unavailableRecovery,
   linkStudioCampaignToConversation=unavailableRecovery,reviseStudioDocument=unavailableRecovery;
-export async function refreshStudioPalFeed(){fixture.feedRuns++;return {status:"deferred",reason:"Already current"};}
+export async function refreshStudioPalFeed({data}){fixture.feedModes.push(data.mode);return {status:"deferred",reason:"Already current"};}
 export async function generateStudioCampaign(){return {ok:true,output:fixture.campaignOutput};}
 export async function generateContentDirections(){if(fixture.directionError)throw new Error("Directions unavailable");return {directions:[1,2,3].map(id=>({id:String(id),title:"Direction "+id,angle:"A useful angle",whyItWorks:"The audience needs an answer",lane:"evergreen",flavor:"business"}))};}
 export async function startRecording(){
@@ -177,13 +184,21 @@ import {ComposerIntake} from '@/components/studio/ComposerIntake';
 import {StudioAssistant} from '@/components/studio/StudioAssistant';
 import {StudioPalInbox} from '@/components/studio/StudioPalInbox';
 import {StudioIdeasBoard} from '@/components/studio/StudioIdeasBoard';
+import {StudioFeed} from '@/components/studio/StudioFeed';
+import {StudioInspirationProvider,StudioVisualIdeas,useExperience} from '@/components/studio/StudioInspiration';
 import {createRootRoute,createRoute,createRouter,createMemoryHistory,RouterProvider,Outlet} from '@tanstack/react-router';
 const rootRoute=createRootRoute({component:Outlet});
 const indexRoute=createRoute({getParentRoute:()=>rootRoute,path:'/studio/conversations',validateSearch:search=>({prompt:search.prompt}),component:()=>indexRoute.useSearch().prompt ? <StudioAssistant/> : <StudioPalInbox/>});
 const conversationRoute=createRoute({getParentRoute:()=>rootRoute,path:'/studio/conversations/$conversationId',component:()=> <StudioAssistant conversationId={conversationRoute.useParams().conversationId}/>});
 const ideasRoute=createRoute({getParentRoute:()=>rootRoute,path:'/studio/ideas',component:StudioIdeasBoard});
+const feedRoute=createRoute({getParentRoute:()=>rootRoute,path:'/studio/feed',component:StudioFeed});
+function VisualIdeas(){
+  window.inspirationApi=useExperience();
+  return <StudioVisualIdeas compact/>;
+}
+const visualRoute=createRoute({getParentRoute:()=>rootRoute,path:'/studio/visual',component:()=> <StudioInspirationProvider><VisualIdeas/></StudioInspirationProvider>});
 const createRouteFixture=createRoute({getParentRoute:()=>rootRoute,path:'/studio/create',validateSearch:search=>({idea:search.idea}),component:()=> <p>Creation workflow</p>});
-const router=window.studioRouter=createRouter({routeTree:rootRoute.addChildren([indexRoute,conversationRoute,ideasRoute,createRouteFixture]),history:createMemoryHistory({initialEntries:['/studio/conversations']})});
+const router=window.studioRouter=createRouter({routeTree:rootRoute.addChildren([indexRoute,conversationRoute,ideasRoute,visualRoute,feedRoute,createRouteFixture]),history:createMemoryHistory({initialEntries:['/studio/conversations']})});
 import {fixture} from 'virtual:fixture';
 function Capture(){
   const value=useStudio();
@@ -273,6 +288,7 @@ before(async () => {
         "react-markdown",
         "remark-gfm",
         "@radix-ui/react-dialog",
+        "@radix-ui/react-dropdown-menu",
         "@radix-ui/react-slot",
         "class-variance-authority",
         "clsx",
@@ -339,7 +355,7 @@ test("business chooser ignores an inaccessible remembered business and loads onl
       selected: window.studioApi.workspace,
       error: window.studioApi.loadError,
       reads: window.studioFixture.workspaceReads,
-      feedRuns: window.studioFixture.feedRuns,
+      feedRuns: window.studioFixture.feedModes.length,
     })),
     {
       choices: [
@@ -911,20 +927,84 @@ test("plain script edits persist an override while retaining structured metadata
   await page.close();
 });
 
-test("workspace visits trigger one proactive feed check while ordinary refreshes do not repeat it", async () => {
+test("workspace visits and retries load saved discussions until the member requests a refresh", async () => {
   const page = await pageForTest();
-  await page.waitForFunction(
-    () => window.studioFixture.feedRuns === 1 && !window.studioApi.feedGenerating,
-  );
+  assert.deepEqual(await page.evaluate(() => window.studioFixture.feedModes), []);
   await page.evaluate(async () => {
     await window.studioApi.retryWorkspace();
     await window.studioApi.refresh();
+    window.showAssistant(true);
+    await window.studioRouter.navigate({ to: "/studio/feed" });
   });
-  assert.equal(await page.evaluate(() => window.studioFixture.feedRuns), 1);
-  await page.evaluate(() => window.studioApi.refreshPalFeed());
-  assert.equal(await page.evaluate(() => window.studioFixture.feedRuns), 2);
+  const refresh = page.getByRole("button", { name: "Refresh Pal ideas" });
+  await refresh.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.studioFixture.feedModes), []);
+  await refresh.click();
+  await page.waitForFunction(
+    () => window.studioFixture.feedModes.length && !window.studioApi.feedGenerating,
+  );
+  assert.deepEqual(await page.evaluate(() => window.studioFixture.feedModes), ["manual"]);
   assert.equal(await page.evaluate(() => window.studioApi.feedGenerating), false);
   assert.equal(await page.evaluate(() => window.studioApi.feedGenerationError), null);
+  await page.close();
+});
+
+test("opening Studio, planning and giving feedback leave idea generation to the Prepare button", async () => {
+  const page = await pageForTest();
+  await page.evaluate(async () => {
+    window.showAssistant(true);
+    await window.studioRouter.navigate({ to: "/studio/visual" });
+  });
+  const today = page.getByRole("button", { name: "Prepare today’s ideas" });
+  await today.waitFor();
+  const actions = () => page.evaluate(() => window.studioFixture.inspiration.map((r) => r.action));
+  assert.deepEqual(await actions(), ["snapshot"]);
+  await today.click();
+  await page.waitForFunction(
+    () =>
+      window.studioFixture.inspiration.some((r) => r.action === "prepare") &&
+      !window.inspirationApi.busy,
+  );
+  const requests = () =>
+    page.evaluate(() =>
+      window.studioFixture.inspiration
+        .filter((r) => r.action === "prepare")
+        .map(({ workspaceId, daily, requested }) => ({ workspaceId, daily, requested })),
+    );
+  const edition = { workspaceId: "workspace", daily: true, requested: true };
+  assert.deepEqual(await requests(), [edition]);
+
+  // All eight slots still have visible artwork while two replacements are pending.
+  await page.evaluate(async (pals) => {
+    const ideas = pals.map((pal) => ({
+      id: pal,
+      pal,
+      body: { title: pal, hook: "Hello", minutes: 10 },
+      created_at: "2026-12-15",
+      suggested_date: "2026-12-15",
+    }));
+    const slots = pals.map((pal, index) => ({ pal, current_id: pal, needs_refill: index < 2 }));
+    window.studioFixture.snapshot = { ideas, daily: ideas, slots };
+    await window.inspirationApi.mutate({ action: "save", id: pals[0], planned: true });
+    await window.inspirationApi.mutate({ action: "feedback", id: pals[1], vote: -1 });
+  }, inspirationPals);
+  await page.waitForFunction(() => window.inspirationApi.snapshot.slots.length > 0);
+  assert.deepEqual(
+    (await actions()).filter((a) => a !== "snapshot"),
+    ["prepare", "save", "feedback"],
+  );
+  await page.getByRole("button", { name: /^Prepare / }).click();
+  await page.waitForFunction(
+    () =>
+      window.studioFixture.inspiration.filter((r) => r.action === "prepare").length >= 2 &&
+      !window.inspirationApi.busy,
+  );
+  assert.deepEqual(await requests(), [edition, { ...edition, daily: false }]);
+  assert.ok(
+    await page.evaluate(() =>
+      window.studioFixture.inspiration.every((r) => r.action === "prepare" || !("requested" in r)),
+    ),
+  );
   await page.close();
 });
 

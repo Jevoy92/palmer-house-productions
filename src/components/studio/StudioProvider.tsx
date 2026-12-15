@@ -1,6 +1,5 @@
 import { chooseBusiness, workspaceKey, type StudioBusiness } from "@/lib/studio-workspaces";
 import { studioVoicePath } from "@/lib/studio-pal-inbox";
-import { brandReady, setupPending } from "@/lib/studio-brand-setup";
 import { recoverReplyRequest, palProgressText } from "@/lib/studio-reply-recovery";
 import { prepareAssetUpdate } from "@/lib/studio-asset-update";
 import { studioAuthReturnUrl } from "@/lib/public-journey";
@@ -339,7 +338,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const [feedGenerating, setFeedGenerating] = useState(false);
   const [feedGenerationError, setFeedGenerationError] = useState<string | null>(null);
-  const feedVisit = useRef<string | null>(null);
   const feedAttempt = useRef(0);
   const recoveryRequest = useRef(0);
   const recoveryScope = useRef<string | null>(null);
@@ -747,49 +745,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     };
   }, [loadWorkspace]);
 
+  // Switching workspaces invalidates an outstanding manual refresh. Visiting a
+  // workspace only loads saved posts through loadRecoveryFor.
   useEffect(() => {
-    const scope = session && workspace ? `${session.user.id}:${workspace.id}` : null;
-    if (!scope) {
-      feedVisit.current = null;
-      feedAttempt.current += 1;
-      setFeedGenerating(false);
-      setFeedGenerationError(null);
-      return;
-    }
-    if (
-      loading ||
-      !session ||
-      !workspace ||
-      feedVisit.current === scope ||
-      !brandReady(brand) ||
-      setupPending(brand)
-    )
-      return;
-    feedVisit.current = scope;
-    const attempt = ++feedAttempt.current;
-    setFeedGenerating(true);
+    feedAttempt.current += 1;
+    setFeedGenerating(false);
     setFeedGenerationError(null);
-    void refreshStudioPalFeed({
-      data: { workspaceId: workspace.id, accessToken: session.access_token, mode: "automatic" },
-    })
-      .finally(notifyCreditBalance)
-      .then(async (result) => {
-        if (attempt !== feedAttempt.current || memoryScopeRef.current !== scope) return;
-        if (result?.status === "unavailable")
-          setFeedGenerationError(result.reason || "Pal discussions are not connected yet.");
-        if (result?.status === "generated") await loadRecoveryFor(session, workspace.id);
-      })
-      .catch((error) => {
-        if (attempt === feedAttempt.current && memoryScopeRef.current === scope)
-          setFeedGenerationError(
-            error instanceof Error ? error.message : "Your Pals could not refresh the feed yet.",
-          );
-      })
-      .finally(() => {
-        if (attempt === feedAttempt.current && memoryScopeRef.current === scope)
-          setFeedGenerating(false);
-      });
-  }, [session, workspace, loading, loadRecoveryFor, brand]);
+  }, [memoryScope]);
 
   const refresh = useCallback(async () => loadWorkspace(session, true), [loadWorkspace, session]);
   const retryWorkspace = useCallback(async () => {

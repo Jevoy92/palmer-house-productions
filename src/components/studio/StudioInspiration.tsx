@@ -1,4 +1,5 @@
 import { brandReady, setupPending } from "@/lib/studio-brand-setup";
+import { studioCreditOperations } from "@/lib/studio-credits";
 import { z } from "zod";
 import { studioErrorMessage } from "@/lib/studio-error-message";
 import { supabase } from "@/lib/supabase/client";
@@ -78,6 +79,8 @@ export function StudioInspirationProvider({ children }: { children: ReactNode })
       if (!scope || !accessToken) throw new Error("Choose your Studio workspace.");
       const response = await fetch("/api/studio/inspiration", {
         method: "POST",
+        // Let the current paid step settle if the tab closes. The loop stops on unmount.
+        keepalive: payload.action === "prepare",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
@@ -95,8 +98,8 @@ export function StudioInspirationProvider({ children }: { children: ReactNode })
     const value = await api({ action: "snapshot" });
     if (active.current === scope && request === latestLoad.current) setSnapshot(value);
   }, [api, scope]);
-  // A new edition may replace up to eight full slots. Only request that
-  // additional metered work when the member explicitly chooses it.
+  // Only the Prepare button starts a paid batch. A vote or calendar save
+  // marks work for the next batch without spending credits.
   const prepare = useCallback(
     async (daily = false) => {
       if (running.current || !scope || !ready) return;
@@ -106,7 +109,12 @@ export function StudioInspirationProvider({ children }: { children: ReactNode })
       try {
         for (let n = 0; n < 16; n++) {
           if (active.current !== scope) break;
-          const result = await api({ action: "prepare", today: localDate(), daily });
+          const result = await api({
+            action: "prepare",
+            today: localDate(),
+            daily,
+            requested: true,
+          }).finally(() => window.dispatchEvent(new Event("studio:credits-changed")));
           if (active.current !== scope) break;
           if (result.status === "paused" || result.status === "needs_brand") {
             setMessage(result.message);
@@ -171,13 +179,6 @@ export function StudioInspirationProvider({ children }: { children: ReactNode })
       void supabase.removeChannel(channel);
     };
   }, [scope, load, refresh]);
-  const kickoff = useRef("");
-  useEffect(() => {
-    if (ready && scope && kickoff.current !== scope) {
-      kickoff.current = scope;
-      void prepare();
-    }
-  }, [scope, ready, prepare]);
   const mutate = async (payload: Record<string, unknown>) => {
     if (active.current !== scope) throw new Error("Reopen this idea in its workspace.");
     const result = await api(payload);
@@ -187,12 +188,6 @@ export function StudioInspirationProvider({ children }: { children: ReactNode })
       if (active.current === scope)
         setMessage("Your change was saved. Refresh to see the latest ideas.");
     });
-    if (
-      active.current === scope &&
-      ((payload.action === "save" && payload.planned) ||
-        (payload.action === "feedback" && payload.vote === -1))
-    )
-      void prepare();
     return result;
   };
   return (
@@ -270,15 +265,18 @@ function Progress() {
         </Link>
       </div>
     );
+  if (snapshot === empty) return <p role="status">{message || "Loading saved ideas…"}</p>;
   const count = currentInspirations(snapshot).length;
   const missingPitches =
     snapshot.daily !== undefined && snapshot.daily.length < inspirationPals.length;
-  const complete = !missingPitches && count >= inspirationPals.length;
+  const refill = snapshot.slots.some((slot) => slot.needs_refill);
+  const preparing = snapshot.slots.some((slot) => slot.preparing);
+  const complete = !missingPitches && !refill && count >= inspirationPals.length;
   if (!busy && complete && !message) return null;
   return (
     <div className="vi-progress" role="status">
       <strong>
-        {busy
+        {busy || preparing
           ? "Your crew is on it."
           : missingPitches
             ? `${snapshot.daily?.length} of 8 pitches ready today`
@@ -288,9 +286,13 @@ function Progress() {
       </strong>
       <p>
         {message ||
-          (missingPitches && count
-            ? "Prepare the rest of today’s pitches. Today’s existing stories stay in place, even as your suggestions change."
-            : "Your Pals turn your Brand DNA into eight distinct ideas with campaign artwork.")}
+          (preparing
+            ? "An idea is already in progress. This page will update when it’s ready."
+            : missingPitches && count
+              ? "Prepare the rest of today’s pitches when you’re ready. Today’s existing stories stay in place."
+              : refill && count
+                ? "You can request new suggestions to replace ideas you planned or passed on. Your saved work stays in place."
+                : "Choose Prepare to get eight distinct ideas with campaign artwork from your Pals.")}
       </p>
       <div className="vi-crew">
         {inspirationPals.map((p) => (
@@ -310,7 +312,7 @@ function Progress() {
           />
         ))}
       </div>
-      {!busy && (
+      {!busy && !preparing && (
         <div className="flex flex-wrap items-center gap-3">
           <button onClick={() => void prepare(missingPitches)}>
             {missingPitches ? "Prepare today’s ideas" : "Prepare my ideas"} <ArrowRight size={16} />
@@ -324,8 +326,13 @@ function Progress() {
         </div>
       )}
       <small>
-        Each new idea uses 3 credits and its artwork uses 30. Fresh shared research adds 5 credits
-        when needed. Recent research is reused across your Pals. Saved work is always kept.
+        Browsing, planning and rating ideas are free. Each new idea uses{" "}
+        {studioCreditOperations.directions.credits} credits and its artwork uses{" "}
+        {studioCreditOperations.image.credits}. A full set of eight costs{" "}
+        {inspirationPals.length *
+          (studioCreditOperations.directions.credits + studioCreditOperations.image.credits)}{" "}
+        credits. Fresh shared research adds {studioCreditOperations.analysis.credits} credits when
+        needed.
       </small>
     </div>
   );
@@ -503,7 +510,7 @@ export function StudioVisualIdeas({ compact = false }: { compact?: boolean }) {
       <Dialog open={!!reason} onOpenChange={(open) => !open && setReason(null)}>
         <DialogContent className="studio-tool-dialog" aria-describedby={undefined}>
           <DialogTitle>What should your Pal change?</DialogTitle>
-          <p>A little context helps. This stays with this business.</p>
+          <p>Your feedback guides the next batch. Choose Prepare when you want new ideas.</p>
           {["Not relevant", "Wrong tone", "Too much effort", "Already covered", ""].map((r) => (
             <button
               className="secondary-action"

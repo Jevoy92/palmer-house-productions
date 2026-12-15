@@ -92,6 +92,7 @@ export const InspirationRequest = z
       workspaceId: z.string().uuid(),
       today: z.iso.date(),
       daily: z.boolean().optional(),
+      requested: z.boolean().optional(),
     }),
     z.object({
       action: z.literal("feedback"),

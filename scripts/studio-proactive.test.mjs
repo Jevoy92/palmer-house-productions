@@ -436,6 +436,18 @@ test("unauthorized or oversized portraits never reach private storage", async ()
   );
   assert.equal(large.files.size, 0);
 });
+test("cached browser visits cannot request paid discussions, but a manual refresh still works", async () => {
+  const f = fixture();
+  for (const mode of [undefined, "automatic"]) {
+    const result = await f.recovery.refreshStudioPalFeed({ data: { ...auth, mode } });
+    assert.equal(result.status, "deferred");
+  }
+  assert.equal(f.prompts.length, 0);
+  assert.equal(f.writes.length, 0);
+  const manual = await f.recovery.refreshStudioPalFeed({ data: { ...auth, mode: "manual" } });
+  assert.equal(manual.status, "generated");
+  assert.equal(f.prompts.length, 1);
+});
 test("a deferred feed lease makes no provider call or discussion write", async () => {
   const f = fixture({ deferred: true });
   const result = await f.feed.generateProactiveFeed({ ...auth, mode: "automatic" });

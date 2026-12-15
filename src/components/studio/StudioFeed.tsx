@@ -506,8 +506,8 @@ export function StudioFeed() {
                 : "A fresh angle is still ahead."}
             </h2>
             <p>
-              Your Pals check your Brand DNA, saved work, and recent conversations when you visit.
-              Useful discussions will land here, ready to take further.
+              Ask your Pals for a new discussion based on your Brand DNA, saved work, and recent
+              conversations. You can revisit saved discussions for free.
             </p>
             {filter !== "all" ? (
               <button

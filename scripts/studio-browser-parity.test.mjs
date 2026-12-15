@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
 import {
   palIdentity,
   palInbox,
@@ -94,6 +96,45 @@ test("Workspace selection validates membership and scopes saved preferences and 
   assert.notEqual(workspaceKey("alex"), workspaceKey("sam"));
   assert.notEqual(setupKey("alex", a.id), setupKey("sam", a.id));
   assert.notEqual(setupKey("alex", a.id), setupKey("alex", b.id));
+});
+
+// The browser lifecycle suite exercises the actual actions. Also guard their call sites
+// during the ordinary Node run, which doesn't launch Chrome or mount the workspace.
+function componentCalls(component, name) {
+  const path = new URL(`../src/components/studio/${component}.tsx`, import.meta.url);
+  const source = ts.createSourceFile(
+    path.pathname,
+    readFileSync(path, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const calls = [];
+  function visit(node) {
+    if (ts.isCallExpression(node) && node.expression.getText() === name) calls.push(node);
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  assert.ok(calls.length, `${component} must retain the ${name} action`);
+  return calls;
+}
+
+test("Only an explicit click can prepare ideas, including after planning or feedback", () => {
+  for (const call of componentCalls("StudioInspiration", "prepare")) {
+    const handler = ts.findAncestor(call, ts.isJsxAttribute);
+    assert.equal(handler?.name.getText(), "onClick", call.getText());
+  }
+});
+
+test("The browser only requests manual feed generation through Refresh Pal ideas", () => {
+  for (const call of componentCalls("StudioProvider", "refreshStudioPalFeed")) {
+    const action = ts.findAncestor(call, ts.isFunctionDeclaration);
+    assert.equal(action?.name?.text, "refreshPalFeed");
+    assert.match(call.getText(), /mode:\s*["']manual["']/);
+  }
+  for (const call of componentCalls("StudioFeed", "refresh")) {
+    const handler = ts.findAncestor(call, ts.isJsxAttribute);
+    assert.equal(handler?.name.getText(), "onClick", call.getText());
+  }
 });
 
 test("Every browser mission matches the shared catalog and every challenge references valid missions", () => {

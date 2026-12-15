@@ -105,6 +105,24 @@ export default function StudioQuest({
       setPending(false);
     }
   }
+  async function attach(id: string, clip: File) {
+    if (pending || loadError) return;
+    setPending(true);
+    setFailure("");
+    try {
+      setTakes(await privateTakes(scope, { attach: id, clip }));
+      setReceipt("");
+      setNow(new Date());
+    } catch (reason) {
+      setFailure(
+        reason instanceof Error && reason.message.startsWith("This take changed")
+          ? reason.message
+          : "Couldn’t attach this video. Check your browser storage. Your original log is unchanged.",
+      );
+    } finally {
+      setPending(false);
+    }
+  }
   async function ask(m: QuestMission, intent: "script" | "titles") {
     if (pending) return;
     setPending(true);
@@ -183,9 +201,11 @@ export default function StudioQuest({
               <section className="sq-score" aria-label="Filming progress">
                 <strong>
                   <Flame size={18} />
-                  {streak.current} day streak
+                  {streak.current}-day streak
                 </strong>
-                <span>Best · {streak.best} days</span>
+                <span>
+                  Best · {streak.best} {streak.best === 1 ? "day" : "days"}
+                </span>
                 <span>
                   {completed.size} / {questMissions.length} missions
                 </span>
@@ -360,7 +380,7 @@ export default function StudioQuest({
                   </button>
                 </>
               ) : (
-                <Link to="/studio/brand" className="sq-link">
+                <Link to="/studio/brand" className="sq-link" onClick={onClose}>
                   Add your business, service and audience in Brand DNA
                 </Link>
               )}
@@ -425,7 +445,11 @@ export default function StudioQuest({
                 <h3>
                   Take {history.length - i} · {new Date(take.loggedAt).toLocaleString()}
                 </h3>
-                {take.clip && <TakeVideo file={take.clip} />}
+                {take.clip ? (
+                  <TakeVideo file={take.clip} />
+                ) : (
+                  <AttachTake disabled={pending} save={(file) => void attach(take.id, file)} />
+                )}
                 <div className="sq-line">
                   <button
                     className="secondary-action"
@@ -456,6 +480,51 @@ export default function StudioQuest({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+function AttachTake({ disabled, save }: { disabled: boolean; save: (file: File) => void }) {
+  const [file, setFile] = useState<File>();
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState(false);
+  return (
+    <details>
+      <summary className="sq-link cursor-pointer">Attach a video to this take</summary>
+      <p>This keeps the original date and streak. The video stays in this browser.</p>
+      <input
+        type="file"
+        accept="video/*"
+        aria-label="Video for this logged take"
+        className="my-3 block w-full min-w-0 text-sm"
+        disabled={disabled}
+        onChange={(event) => {
+          setFile(event.target.files?.[0]);
+          setReady(false);
+          setError(false);
+        }}
+      />
+      {file && (
+        <>
+          <TakeVideo
+            key={file.name + file.lastModified}
+            file={file}
+            onReady={() => setReady(true)}
+            onError={() => {
+              setReady(false);
+              setError(true);
+            }}
+          />
+          {error && <p role="alert">Choose a playable video.</p>}
+          <button
+            className="primary-action mt-3"
+            type="button"
+            onClick={() => save(file)}
+            disabled={!ready || disabled}
+          >
+            Attach privately
+          </button>
+        </>
+      )}
+    </details>
   );
 }
 function TakeVideo({

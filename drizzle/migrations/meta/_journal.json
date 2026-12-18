@@ -120,6 +120,13 @@
       "when": 1797556211127,
       "tag": "0016_studio_production_record",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797556543717,
+      "tag": "0017_studio_library_video_kind",
+      "breakpoints": true
     }
   ]
 }

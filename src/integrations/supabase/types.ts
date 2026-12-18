@@ -2461,6 +2461,138 @@ export type Database = {
           },
         ]
       }
+      studio_production_claims: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          asset_id: string
+          boundary: string
+          channel: string
+          closed_at: string | null
+          created_at: string
+          effective_on: string
+          evidence: string
+          expires_on: string
+          id: string
+          owner_id: string | null
+          reviewer_id: string | null
+          revision: number
+          source: NonNullable<Json>
+          statement: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          asset_id: string
+          boundary: string
+          channel: string
+          closed_at?: string | null
+          created_at?: string
+          effective_on: string
+          evidence: string
+          expires_on: string
+          id?: string
+          owner_id?: string | null
+          reviewer_id?: string | null
+          revision: number
+          source: NonNullable<Json>
+          statement: string
+          workspace_id: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          asset_id?: string
+          boundary?: string
+          channel?: string
+          closed_at?: string | null
+          created_at?: string
+          effective_on?: string
+          evidence?: string
+          expires_on?: string
+          id?: string
+          owner_id?: string | null
+          reviewer_id?: string | null
+          revision?: number
+          source?: NonNullable<Json>
+          statement?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_production_claims_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "campaign_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "studio_production_claims_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_production_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          asset_id: string
+          claim_id: string
+          details: NonNullable<Json>
+          occurred_at: string
+          seq: number
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          asset_id: string
+          claim_id: string
+          details: NonNullable<Json>
+          occurred_at?: string
+          seq: number
+          workspace_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          asset_id?: string
+          claim_id?: string
+          details?: NonNullable<Json>
+          occurred_at?: string
+          seq?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_production_events_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "campaign_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "studio_production_events_claim_id_fkey"
+            columns: ["claim_id"]
+            isOneToOne: false
+            referencedRelation: "studio_production_claims"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "studio_production_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       studio_quest_blocks: {
         Row: {
           blocked_user_id: string
@@ -4053,6 +4185,18 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      studio_production_record: {
+        Args: {
+          expected_seq?: number
+          fields?: Json
+          member_id: string
+          operation?: string
+          source_key?: string
+          target: string
+          wid: string
+        }
+        Returns: Json
       }
       studio_quest_action: {
         Args: { actor: string; operation: string; payload: Json; wid: string }

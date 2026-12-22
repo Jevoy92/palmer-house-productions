@@ -84,11 +84,11 @@ export function validateFilm(input: unknown, context: FilmContext) {
   const declaredClaims = new Set(film.claimRefs);
   const checkClaim = (ref: string, path: string) => {
     const claim = context.claims[ref];
-    if (!claim) return add("claim_unknown", path, `Claim ${ref} is not in the approved inventory.`);
+    if (!claim) return add("claim_unknown", path, `Claim ${ref} has no recorded evidence.`);
     if (!declaredClaims.has(ref)) add("undeclared_claim", path, `Claim ${ref} is not declared.`);
     if (claim.workspaceId !== film.workspaceId)
       add("claim_wrong_workspace", path, `Claim ${ref} belongs to another workspace.`);
-    if (claim.status !== "approved")
+    if (claim.status !== "approved" && claim.status !== "verified")
       add("claim_not_approved", path, `Claim ${ref} is not approved.`);
     if (!claim.source.trim()) add("claim_missing_source", path, `Claim ${ref} has no source.`);
     if (claim.expiresOn && claim.expiresOn < film.localDate)
@@ -132,7 +132,7 @@ export function validateFilm(input: unknown, context: FilmContext) {
           add("owner_instruction", `${path}.params`, "On-screen words must address the audience.");
     }
     if (!scene.claimRefs.length)
-      add("claim_missing_source", `${path}.claimRefs`, "Every scene maps to an approved claim.");
+      add("claim_missing_source", `${path}.claimRefs`, "Every scene maps to recorded support.");
     for (const ref of scene.claimRefs) checkClaim(ref, `${path}.claimRefs`);
     for (const cue of scene.motionCues) {
       if (!(component.actions as readonly string[]).includes(cue.action))

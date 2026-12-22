@@ -20,6 +20,7 @@ import {
 import { authorizedStudioClient } from "./studio-auth.server";
 import { isStudioOperator, studioBillingAdmin } from "./studio-credit-runtime.server";
 import { studioErrorMessage } from "./studio-error-message";
+import { storyCandidate } from "./pal-film/story-context.ts";
 import {
   FilmRequest,
   type FilmFactView,
@@ -58,13 +59,17 @@ type FactRow = { id: string; workspace_id: string; status: FilmFact["status"]; b
 function filmsPaused() {
   return process.env.STUDIO_DAILY_FILMS === "off";
 }
-function toFact(row: FactRow): FilmFact | null {
+function toFact(row: FactRow, today = new Date().toISOString().slice(0, 10)): FilmFact | null {
+  if (row.status === "approved" && row.body && typeof row.body === "object" && "contextVersion" in row.body) {
+    const candidate = storyCandidate(row.body, row.workspace_id, today);
+    return candidate?.id === row.id ? candidate : null;
+  }
   const body = FilmFactInput.safeParse(row.body);
   return body.success
     ? { ...body.data, id: row.id, workspaceId: row.workspace_id, status: row.status }
     : null;
 }
-async function loadFacts(admin: Admin, workspaceId: string) {
+async function loadFacts(admin: Admin, workspaceId: string, today: string) {
   const result = await admin
     .from("studio_film_facts")
     .select("id,workspace_id,status,body")
@@ -72,7 +77,7 @@ async function loadFacts(admin: Admin, workspaceId: string) {
     .order("created_at", { ascending: true })
     .limit(200);
   if (result.error) throw new Error("Your approved facts could not load.");
-  return (result.data as FactRow[]).map(toFact).filter((fact): fact is FilmFact => !!fact);
+  return (result.data as FactRow[]).map(row => toFact(row, today)).filter((fact): fact is FilmFact => !!fact);
 }
 function shiftDate(date: string, days: number) {
   const value = new Date(date + "T12:00:00Z");
@@ -110,7 +115,7 @@ async function snapshot(
   if (!settings.data?.enabled || filmsPaused())
     return { ...base, enabled: false, slots: [], earlier: [], facts: [] };
 
-  const facts = await loadFacts(admin, workspaceId);
+  const facts = await loadFacts(admin, workspaceId, localDate);
   const read = () =>
     admin
       .from("studio_film_slots")
@@ -130,7 +135,7 @@ async function snapshot(
   const open = filmPals.filter(
     (pal) => !all.some((row) => row.local_date === localDate && row.pal === pal),
   );
-  if (open.length && facts.some((fact) => fact.status === "approved")) {
+  if (open.length && facts.some((fact) => fact.status === "approved" || fact.status === "verified")) {
     const brand = await admin
       .from("brand_profiles")
       .select("business_name,colors")
@@ -222,7 +227,9 @@ async function snapshot(
         durationMs: film.data.render.durationMs,
         bytes: Number(row.bytes),
         fileName: filmFileName(film.data.brandSnapshot.name, row.pal, row.local_date),
-        evidence: fact ? [{ source: fact.sourceNote, date: fact.sourceDate }] : [],
+        evidence: fact?.storyContext
+          ? fact.storyContext.sources.map(source => ({ source: source.locator, date: source.retrievedOn }))
+          : fact ? [{ source: fact.sourceNote, date: fact.sourceDate }] : [],
       },
     };
   };
@@ -232,7 +239,8 @@ async function snapshot(
     enabled: true,
     slots: filmPals.flatMap((pal) => today.filter((row) => row.pal === pal).map(view)),
     earlier: ready.filter((row) => row.local_date !== localDate).map(view),
-    facts: facts.map(({ workspaceId: _workspace, ...fact }): FilmFactView => fact),
+    // The legacy fact editor remains available; researched contexts are not flattened into it.
+    facts: facts.filter(fact => !fact.storyContext).map(({ workspaceId: _workspace, storyContext: _context, ...fact }): FilmFactView => ({ ...fact, status: fact.status === "verified" ? "approved" : fact.status })),
   };
 }
 
@@ -403,7 +411,14 @@ export async function handleFilmWorker(request: Request): Promise<Response> {
   )
     return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   try {
-    const input = WorkerRequest.parse(JSON.parse(body));
+    const raw: unknown = JSON.parse(body);
+    if (raw && typeof raw === "object" && "action" in raw && typeof raw.action === "string" && raw.action.startsWith("diagnostic_")) {
+      const { handleFilmDiagnostic } = await import("./studio-film-diagnostic.server");
+      const result = await handleFilmDiagnostic(raw);
+      result.headers.set("Cache-Control", "no-store");
+      return result;
+    }
+    const input = WorkerRequest.parse(raw);
     const admin = studioBillingAdmin();
     if (input.action === "claim") {
       if (filmsPaused()) return Response.json({ job: null }, { headers });
@@ -427,7 +442,7 @@ export async function handleFilmWorker(request: Request): Promise<Response> {
         workspace_id: job.workspaceId,
         status: "approved",
         body: job.fact,
-      });
+      }, job.localDate);
       // The worker receives only this job's plan and the one claim it rests on.
       return Response.json(
         {
@@ -517,7 +532,7 @@ export async function handleFilmWorker(request: Request): Promise<Response> {
     }
     if (failed.length) return fail(failed[0]);
     // Rights and truth are re-checked at release against the live inventory.
-    const facts = await loadFacts(admin, input.workspaceId);
+    const facts = await loadFacts(admin, input.workspaceId, input.localDate);
     const recheck = validateFilm(film.data, filmContext(facts, input.localDate));
     if (!recheck.ok) return fail(recheck.issues[0].code);
     const folder = paths.video.slice(0, paths.video.lastIndexOf("/"));

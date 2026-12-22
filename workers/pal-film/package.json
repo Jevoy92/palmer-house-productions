@@ -1,0 +1,10 @@
+{
+  "name": "pal-film-worker",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "opentype.js": "2.0.2",
+    "zod": "4.4.3"
+  }
+}

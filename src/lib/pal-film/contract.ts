@@ -228,7 +228,7 @@ export type FilmScene = z.infer<typeof FilmScene>;
 export type FilmClaim = {
   id: string;
   workspaceId: string;
-  status: "pending" | "approved" | "revoked";
+  status: "pending" | "approved" | "verified" | "revoked";
   source: string;
   sourceDate?: string | null;
   expiresOn?: string | null;

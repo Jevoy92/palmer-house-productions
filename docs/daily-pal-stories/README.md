@@ -6,12 +6,16 @@ the reference film's sources. The illustrated PDF, the Word copy and the four re
 are kept in the project's uploaded files only. They are references: they are not in this
 repository, are not served by the app and are never used as output.
 
+The owner's newer direction is recorded in `2026-12-22-clarification.md`: no compulsory
+advance fact preapproval or single-detail limit. `worker-verification.md` documents the
+finite no-publish connection test and its boundaries.
+
 ## What exists today
 
 | Brief stage | Where | Notes |
 |---|---|---|
-| Approved inventory | `studio_film_facts` | One row is one verified detail with its source and date. Pending until an owner or admin approves. |
-| Daily planning | `src/lib/pal-film/planner.ts` | All open slots planned together from approved facts and 45 days of history. No AI call, no credits. |
+| Legacy inventory / story context | `studio_film_facts`, `story-context.ts` | Legacy approved facts plus trusted version-2 multi-detail context. No live ingestion adapter yet. |
+| Daily planning | `src/lib/pal-film/planner.ts` | Open slots coordinated from supported contexts or legacy inputs and 45 days of history. No AI call, no credits. |
 | Direction profiles | `src/lib/pal-film/profiles.ts` | Eight versioned directors. Version pinned per film. |
 | Film plan | `src/lib/pal-film/contract.ts`, `validate.ts` | Versioned manifest, component and sound registry, repair codes, fingerprint. |
 | Queue and lifecycle | `drizzle/migrations/0018_daily_pal_films.sql` | One slot per workspace, local date and Pal. Leases, bounded retries, atomic promote. |
@@ -26,7 +30,8 @@ unchanged and remain coaching for the owner. They never appear as film deliverie
 
 - A film is `ready` only through `studio_film_promote`, and the table refuses a `ready` row
   without a verified file inside that workspace's folder.
-- Every on-screen word is a line the owner approved. Nothing is generated, so nothing is invented.
+- Legacy approved lines and trusted sourced story drafts compile to the same versioned manifest;
+  factual lines map to evidence and creative language is separately labelled. No live drafting yet.
 - No presenters, no recordings, no third-party footage. Original drawings, OFL type and an
   original synthesised score (`workers/pal-film/assets/LICENSES.md`).
 - Films, covers and evidence live in the private `studio-films` bucket with no client policies.
@@ -51,15 +56,16 @@ node --test scripts/pal-film-*.test.mjs                 # plan, planner, share a
    `STUDIO_FILM_API=https://<site>/api/public/studio-film-worker`. It needs Node 24 and ffmpeg.
 3. Publish the site so the two new routes exist on the live address.
 4. As a Palmer House operator, open Studio in a pilot workspace and choose
-   "Turn on for this workspace". Add and approve facts there.
+   "Turn on for this workspace" only after separate approval. Legacy facts remain optional;
+   autonomous research requires the trusted ingestion adapter, which is not active yet.
 5. Watch a first film end to end on a phone: play, share sheet, download, withdraw the fact.
 
 ## Not built yet
 
 - Recorded sound, photography and workspace uploads as film material (needs licence records first).
 - The business logo in the export; films are signed with the business name in type.
-- An AI director that writes new angles from approved facts. Today the plan is compiled from
-  the owner's own lines.
+- A live research/AI director and trusted context-ingestion adapter. Offline context and
+  multi-detail planning are implemented, but online retrieval/drafting are not active.
 - A scheduler. Today the plan is created when a member of an enabled workspace opens Studio.
 - A credit price for films and its entry in the existing ledger.
 - Narration, timed captions and human scoring of the two creative gates.

@@ -17,9 +17,10 @@ import {
 } from "./contract.ts";
 import { filmProfiles, type FilmLine, type FilmProfile } from "./profiles.ts";
 import { addressesOwner, validateFilm } from "./validate.ts";
+import { storyCandidate, storyFilmContext, type StoryContext } from "./story-context.ts";
 
 const short = (max: number) => z.string().trim().min(2).max(max);
-/** One verified business detail the owner has approved for audience-facing films. */
+/** Legacy approved input; researched multi-detail stories use StoryContext instead. */
 export const FilmFactInput = z.object({
   kind: z.enum(["offer", "question", "process", "detail", "value", "event", "outcome"]),
   topic: short(60),
@@ -42,7 +43,8 @@ export const FilmFactInput = z.object({
 export type FilmFact = z.infer<typeof FilmFactInput> & {
   id: string;
   workspaceId: string;
-  status: "pending" | "approved" | "revoked";
+  status: "pending" | "approved" | "verified" | "revoked";
+  storyContext?: StoryContext;
 };
 
 /** Compact record of a planned film, kept for 45 days of variety checks. */
@@ -211,11 +213,13 @@ type ComposeInput = {
   hero: FilmGlyph;
   takenAt: string;
 };
-/** Compile one approved fact into a film plan. Every on-screen word is an approved line. */
+/** Compile a supported story/legacy input into one of the eight director profiles. */
 export function composeFilm(input: ComposeInput): { manifest: FilmManifest; variety: FilmVariety } {
   const { fact, pal, pattern } = input;
   const profile = filmProfiles[pal];
-  const claim = `fact:${fact.id}`;
+  const claims = fact.storyContext
+    ? fact.storyContext.claims.map(c => `claim:${fact.id}:${c.id}`)
+    : [`fact:${fact.id}`];
   const name = input.brand.name.trim().slice(0, 40);
   const assets = new Set<string>([profile.font, profile.labelFont, "sound:bed"]);
   let cursor = 0;
@@ -235,7 +239,11 @@ export function composeFilm(input: ComposeInput): { manifest: FilmManifest; vari
       component: spec.component,
       purpose: `${profile.discovers}: ${spec.line}`,
       params,
-      claimRefs: [claim],
+      claimRefs: fact.storyContext
+        ? (fact.storyContext.lines.find(l => l.field === spec.line)?.claimIds.map(id => `claim:${fact.id}:${id}`).length
+          ? fact.storyContext.lines.find(l => l.field === spec.line)!.claimIds.map(id => `claim:${fact.id}:${id}`)
+          : claims)
+        : claims,
       motionCues: cues.motion,
       soundCues: cues.sound,
     };
@@ -276,7 +284,7 @@ export function composeFilm(input: ComposeInput): { manifest: FilmManifest; vari
       audio: "aac",
     },
     assetRefs: [...assets].sort(),
-    claimRefs: [claim],
+    claimRefs: claims,
     voiceover: null,
     captions: [],
     fontRef: profile.font,
@@ -294,7 +302,7 @@ export function composeFilm(input: ComposeInput): { manifest: FilmManifest; vari
     share: {
       coverFrameMs: Math.round(first.endMs * 0.74),
       caption: fact.caption,
-      claimRefs: [claim],
+      claimRefs: claims,
       description: `A short illustrated film, ${Math.round(durationMs / 1000)} seconds, with on-screen words and music. It opens on “${fact[pattern.scenes[0].line]}” and ends on “${fact[pattern.scenes[pattern.scenes.length - 1].line]}”, signed ${name.replace(/\.$/, "")}.`,
     },
   };
@@ -330,7 +338,8 @@ export function filmClaims(facts: FilmFact[]): Record<string, FilmClaim> {
   );
 }
 export function filmContext(facts: FilmFact[], today: string): FilmContext {
-  return { today, claims: filmClaims(facts), assets: platformAssets() };
+  const context = storyFilmContext(facts, today);
+  return { ...context, assets: platformAssets() };
 }
 
 export type PlanInput = {
@@ -339,6 +348,8 @@ export type PlanInput = {
   timeZone: string;
   brand: FilmBrand;
   facts: FilmFact[];
+  /** Trusted server-adapter outputs; no live provider calls occur here. */
+  stories?: unknown[];
   /** 30 to 45 days of this workspace's planned and delivered films. */
   history: FilmHistory[];
   /** Pals that still need a slot today. Defaults to all eight. */
@@ -351,6 +362,9 @@ export type PlanInput = {
  * Pals. Cosmetic rules loosen before truth or usefulness are sacrificed.
  */
 export function planDay(input: PlanInput) {
+  const supplied = input.stories ?? [];
+  const candidates = supplied.map(story => storyCandidate(story, input.workspaceId, input.localDate));
+  const facts = [...input.facts, ...candidates.filter((fact): fact is FilmFact => !!fact)];
   const pals = input.pals ?? filmPals;
   const rejected: { factId: string; code: string }[] = [];
   const recent = input.history.filter((row) => {
@@ -361,10 +375,12 @@ export function planDay(input: PlanInput) {
     daysBetween(row.localDate, input.localDate) <= days;
   const usedToday = recent.filter((row) => row.localDate === input.localDate);
 
-  const eligible = input.facts.filter((fact) => {
+  const eligible = facts.filter((fact) => {
     const reject = (code: string) => (rejected.push({ factId: fact.id, code }), false);
     if (fact.workspaceId !== input.workspaceId) return reject("wrong_workspace");
-    if (fact.status !== "approved") return reject("not_approved");
+    if (fact.status !== "approved" && fact.status !== "verified") return reject("not_approved");
+    if (fact.status === "verified" && !fact.storyContext) return reject("context_missing");
+    if (fact.storyContext && !storyCandidate(fact.storyContext, input.workspaceId, input.localDate)) return reject("context_invalid");
     if (!fact.sourceNote.trim()) return reject("missing_evidence");
     if (fact.expiresOn && fact.expiresOn < input.localDate) return reject("expired");
     const words = [
@@ -392,7 +408,7 @@ export function planDay(input: PlanInput) {
   };
   const taken = new Set<string>();
   const takeaways = new Set(usedToday.map((row) => row.takeaway));
-  const context = filmContext(input.facts, input.localDate);
+  const context = filmContext(facts, input.localDate);
   const planned = new Map<FilmPal, PlannedSlot>();
   const notes = new Map<FilmPal, string[]>(pals.map((pal) => [pal, []]));
 

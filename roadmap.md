@@ -1,6 +1,8 @@
 # Roadmap
 
 ## In progress
+- [ ] Daily Pal Stories: replace compulsory fact preapproval with sourced multi-detail story context; preserve legacy inputs and keep live research disabled.
+- [ ] Daily Pal Stories: finite local worker/private-storage diagnostic, no workspace activation or publication; remove diagnostic files afterward.
 - [x] Daily Pal Stories: finished-film path built behind a workspace flag (plan, render worker, verification, private storage, player, share). Flag is off everywhere.
 - [ ] Daily Pal Stories activation. Waiting on: a host for the render worker, the STUDIO_FILM_WORKER_SECRET secret, a publish, and Jevoy's phone test in a pilot workspace.
 - [ ] Daily Pal Stories next: recorded sound and photography with licence records, business logo in exports, scheduler, credit price, human polish and energy scoring.

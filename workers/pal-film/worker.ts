@@ -17,6 +17,7 @@ import type { FilmContext } from "../../src/lib/pal-film/contract.ts";
 import { planFingerprint, type FilmVerification } from "../../src/lib/pal-film/validate.ts";
 import { renderFilm, type RenderOptions } from "./render.ts";
 import { FilmError } from "./text.ts";
+import { workerPreflight } from "./preflight.ts";
 
 export type FilmJob = {
   workspaceId: string;
@@ -120,6 +121,8 @@ export function httpTransport(api: string, secret: string, worker: string): Film
 }
 
 async function main() {
+  workerPreflight();
+  const once = process.env.STUDIO_FILM_ONCE === "true";
   const api = process.env.STUDIO_FILM_API;
   const secret = process.env.STUDIO_FILM_WORKER_SECRET;
   if (!api || !secret || secret.length < 32)
@@ -138,6 +141,7 @@ async function main() {
     try {
       const job = await transport.claim();
       if (!job) {
+        if (once) return;
         await new Promise((resolve) => setTimeout(resolve, idle));
         continue;
       }
@@ -153,8 +157,10 @@ async function main() {
           status,
         }),
       );
+      if (once) return;
     } catch (error) {
       console.error("worker loop:", error instanceof Error ? error.message : error);
+      if (once) { process.exitCode = 1; return; }
       await new Promise((resolve) => setTimeout(resolve, idle));
     }
   }

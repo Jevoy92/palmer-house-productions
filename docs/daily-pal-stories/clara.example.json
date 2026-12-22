@@ -1,0 +1,229 @@
+{
+  "schemaVersion": 1,
+  "exampleOnly": true,
+  "storyId": "demo-bakery-2026-06-08-clara-r1",
+  "workspaceId": "demo-bakery",
+  "localDate": "2026-06-08",
+  "timeZone": "America/Los_Angeles",
+  "palId": "clara",
+  "brandSnapshotId": "demo-brand-v1",
+  "styleProfileVersion": 1,
+  "angle": {
+    "topicId": "granola-cup",
+    "audience": "Takeaway breakfast customers",
+    "pattern": "question-demonstration-answer",
+    "takeaway": "Separate packing helps preserve crunch."
+  },
+  "render": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "durationMs": 13000,
+    "seed": 71,
+    "rendererVersion": "demo-1",
+    "video": "h264",
+    "audio": "aac"
+  },
+  "assetRefs": [
+    "lid",
+    "set",
+    "bowl",
+    "grain",
+    "ring",
+    "logo",
+    "font",
+    "rattle",
+    "tap",
+    "bass",
+    "pour",
+    "crunch",
+    "room",
+    "music"
+  ],
+  "claimRefs": [
+    "menu-17",
+    "packing-note-4"
+  ],
+  "voiceover": null,
+  "captions": [],
+  "fontRef": "font",
+  "scenes": [
+    {
+      "sceneId": "s1",
+      "startMs": 0,
+      "endMs": 1500,
+      "component": "image-hook@1",
+      "purpose": "Make the small lid intriguing",
+      "params": {
+        "text": "Why the tiny cup?",
+        "assetRefs": [
+          "lid"
+        ]
+      },
+      "claimRefs": [
+        "menu-17"
+      ],
+      "motionCues": [
+        {
+          "timeMs": 300,
+          "action": "shift-lid"
+        }
+      ],
+      "soundCues": [
+        {
+          "timeMs": 200,
+          "assetRef": "rattle"
+        }
+      ]
+    },
+    {
+      "sceneId": "s2",
+      "startMs": 1500,
+      "endMs": 4000,
+      "component": "product-spotlight@1",
+      "purpose": "Identify the separate container",
+      "params": {
+        "text": "Granola rides separately.",
+        "assetRefs": [
+          "set",
+          "ring"
+        ]
+      },
+      "claimRefs": [
+        "packing-note-4"
+      ],
+      "motionCues": [
+        {
+          "timeMs": 1500,
+          "action": "pull-back-and-outline"
+        }
+      ],
+      "soundCues": [
+        {
+          "timeMs": 2100,
+          "assetRef": "tap"
+        },
+        {
+          "timeMs": 2400,
+          "assetRef": "tap"
+        }
+      ]
+    },
+    {
+      "sceneId": "s3",
+      "startMs": 4000,
+      "endMs": 7000,
+      "component": "flat-process@1",
+      "purpose": "Show why separation matters",
+      "params": {
+        "text": "So it stays crunchy.",
+        "assetRefs": [
+          "grain",
+          "ring"
+        ]
+      },
+      "claimRefs": [
+        "packing-note-4"
+      ],
+      "motionCues": [
+        {
+          "timeMs": 4100,
+          "action": "separate-layers"
+        }
+      ],
+      "soundCues": [
+        {
+          "timeMs": 4100,
+          "assetRef": "bass"
+        },
+        {
+          "timeMs": 4900,
+          "assetRef": "rattle"
+        }
+      ]
+    },
+    {
+      "sceneId": "s4",
+      "startMs": 7000,
+      "endMs": 10000,
+      "component": "circle-reveal@1",
+      "purpose": "Connect the illustration to serving",
+      "params": {
+        "text": "Pour when you’re ready.",
+        "assetRefs": [
+          "grain",
+          "bowl"
+        ]
+      },
+      "claimRefs": [
+        "packing-note-4"
+      ],
+      "motionCues": [
+        {
+          "timeMs": 7500,
+          "action": "pour-through-mask"
+        }
+      ],
+      "soundCues": [
+        {
+          "timeMs": 7500,
+          "assetRef": "pour"
+        }
+      ]
+    },
+    {
+      "sceneId": "s5",
+      "startMs": 10000,
+      "endMs": 13000,
+      "component": "quiet-payoff@1",
+      "purpose": "Leave time to recognize the dish",
+      "params": {
+        "text": "Takeaway yogurt + granola",
+        "assetRefs": [
+          "bowl",
+          "logo"
+        ]
+      },
+      "claimRefs": [
+        "menu-17"
+      ],
+      "motionCues": [
+        {
+          "timeMs": 10000,
+          "action": "settle"
+        }
+      ],
+      "soundCues": [
+        {
+          "timeMs": 10300,
+          "assetRef": "crunch"
+        }
+      ]
+    }
+  ],
+  "audio": {
+    "stems": [
+      {
+        "assetRef": "room",
+        "startMs": 0,
+        "endMs": 13000,
+        "fadeOutMs": 400
+      },
+      {
+        "assetRef": "music",
+        "startMs": 0,
+        "endMs": 7000,
+        "fadeOutMs": 350
+      }
+    ]
+  },
+  "share": {
+    "coverFrameMs": 1100,
+    "caption": "The little cup has a job. We pack the granola separately so you get to decide when the crunch goes in.",
+    "claimRefs": [
+      "menu-17",
+      "packing-note-4"
+    ],
+    "description": "An illustrated granola cup tips into a photo of a yogurt bowl after showing how the two travel separately."
+  }
+}

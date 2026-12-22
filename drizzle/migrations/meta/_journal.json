@@ -127,6 +127,13 @@
       "when": 1797556543717,
       "tag": "0017_studio_library_video_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797955260497,
+      "tag": "0018_daily_pal_films",
+      "breakpoints": true
     }
   ]
 }

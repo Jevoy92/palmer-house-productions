@@ -84,7 +84,9 @@ import { Route as StudioWorkRouteImport } from './routes/studio.work'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as ApiPublicResendWebhookRouteImport } from './routes/api.public.resend-webhook'
+import { Route as ApiPublicStudioFilmWorkerRouteImport } from './routes/api.public.studio-film-worker'
 import { Route as ApiStudioBrandLogoRouteImport } from './routes/api.studio.brand-logo'
+import { Route as ApiStudioFilmsRouteImport } from './routes/api.studio.films'
 import { Route as ApiStudioInspirationRouteImport } from './routes/api.studio.inspiration'
 import { Route as ApiStudioIntakeRouteImport } from './routes/api.studio.intake'
 import { Route as ApiStudioMobileRouteImport } from './routes/api.studio.mobile'
@@ -477,9 +479,20 @@ const ApiPublicResendWebhookRoute = ApiPublicResendWebhookRouteImport.update({
   path: '/api/public/resend-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicStudioFilmWorkerRoute =
+  ApiPublicStudioFilmWorkerRouteImport.update({
+    id: '/api/public/studio-film-worker',
+    path: '/api/public/studio-film-worker',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiStudioBrandLogoRoute = ApiStudioBrandLogoRouteImport.update({
   id: '/api/studio/brand-logo',
   path: '/api/studio/brand-logo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStudioFilmsRoute = ApiStudioFilmsRouteImport.update({
+  id: '/api/studio/films',
+  path: '/api/studio/films',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStudioInspirationRoute = ApiStudioInspirationRouteImport.update({
@@ -630,7 +643,9 @@ export interface FileRoutesByFullPath {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
+  '/api/public/studio-film-worker': typeof ApiPublicStudioFilmWorkerRoute
   '/api/studio/brand-logo': typeof ApiStudioBrandLogoRoute
+  '/api/studio/films': typeof ApiStudioFilmsRoute
   '/api/studio/inspiration': typeof ApiStudioInspirationRoute
   '/api/studio/intake': typeof ApiStudioIntakeRoute
   '/api/studio/mobile': typeof ApiStudioMobileRoute
@@ -720,7 +735,9 @@ export interface FileRoutesByTo {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
+  '/api/public/studio-film-worker': typeof ApiPublicStudioFilmWorkerRoute
   '/api/studio/brand-logo': typeof ApiStudioBrandLogoRoute
+  '/api/studio/films': typeof ApiStudioFilmsRoute
   '/api/studio/inspiration': typeof ApiStudioInspirationRoute
   '/api/studio/intake': typeof ApiStudioIntakeRoute
   '/api/studio/mobile': typeof ApiStudioMobileRoute
@@ -812,7 +829,9 @@ export interface FileRoutesById {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
+  '/api/public/studio-film-worker': typeof ApiPublicStudioFilmWorkerRoute
   '/api/studio/brand-logo': typeof ApiStudioBrandLogoRoute
+  '/api/studio/films': typeof ApiStudioFilmsRoute
   '/api/studio/inspiration': typeof ApiStudioInspirationRoute
   '/api/studio/intake': typeof ApiStudioIntakeRoute
   '/api/studio/mobile': typeof ApiStudioMobileRoute
@@ -905,7 +924,9 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/resend-webhook'
+    | '/api/public/studio-film-worker'
     | '/api/studio/brand-logo'
+    | '/api/studio/films'
     | '/api/studio/inspiration'
     | '/api/studio/intake'
     | '/api/studio/mobile'
@@ -995,7 +1016,9 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/resend-webhook'
+    | '/api/public/studio-film-worker'
     | '/api/studio/brand-logo'
+    | '/api/studio/films'
     | '/api/studio/inspiration'
     | '/api/studio/intake'
     | '/api/studio/mobile'
@@ -1086,7 +1109,9 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/resend-webhook'
+    | '/api/public/studio-film-worker'
     | '/api/studio/brand-logo'
+    | '/api/studio/films'
     | '/api/studio/inspiration'
     | '/api/studio/intake'
     | '/api/studio/mobile'
@@ -1159,7 +1184,9 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPublicResendWebhookRoute: typeof ApiPublicResendWebhookRoute
+  ApiPublicStudioFilmWorkerRoute: typeof ApiPublicStudioFilmWorkerRoute
   ApiStudioBrandLogoRoute: typeof ApiStudioBrandLogoRoute
+  ApiStudioFilmsRoute: typeof ApiStudioFilmsRoute
   ApiStudioInspirationRoute: typeof ApiStudioInspirationRoute
   ApiStudioIntakeRoute: typeof ApiStudioIntakeRoute
   ApiStudioMobileRoute: typeof ApiStudioMobileRoute
@@ -1698,11 +1725,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicResendWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/studio-film-worker': {
+      id: '/api/public/studio-film-worker'
+      path: '/api/public/studio-film-worker'
+      fullPath: '/api/public/studio-film-worker'
+      preLoaderRoute: typeof ApiPublicStudioFilmWorkerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/studio/brand-logo': {
       id: '/api/studio/brand-logo'
       path: '/api/studio/brand-logo'
       fullPath: '/api/studio/brand-logo'
       preLoaderRoute: typeof ApiStudioBrandLogoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/studio/films': {
+      id: '/api/studio/films'
+      path: '/api/studio/films'
+      fullPath: '/api/studio/films'
+      preLoaderRoute: typeof ApiStudioFilmsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/studio/inspiration': {
@@ -1923,7 +1964,9 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPublicResendWebhookRoute: ApiPublicResendWebhookRoute,
+  ApiPublicStudioFilmWorkerRoute: ApiPublicStudioFilmWorkerRoute,
   ApiStudioBrandLogoRoute: ApiStudioBrandLogoRoute,
+  ApiStudioFilmsRoute: ApiStudioFilmsRoute,
   ApiStudioInspirationRoute: ApiStudioInspirationRoute,
   ApiStudioIntakeRoute: ApiStudioIntakeRoute,
   ApiStudioMobileRoute: ApiStudioMobileRoute,

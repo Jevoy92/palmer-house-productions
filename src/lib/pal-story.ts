@@ -1,6 +1,9 @@
 import { z } from "zod";
 import type { PalName } from "./studio-model";
 
+// Coaching mode only: this pitches an idea to the owner and may suggest filming.
+// Audience-facing finished films are planned separately in src/lib/pal-film and
+// never reuse this prompt or its owner-directed language.
 // Filled polygons in a normalized 100 x 100 artboard. No executable markup or remote images.
 const point = z.object({
   x: z.number().int().min(0).max(100),

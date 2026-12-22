@@ -1,6 +1,9 @@
 # Roadmap
 
 ## In progress
+- [x] Daily Pal Stories: finished-film path built behind a workspace flag (plan, render worker, verification, private storage, player, share). Flag is off everywhere.
+- [ ] Daily Pal Stories activation. Waiting on: a host for the render worker, the STUDIO_FILM_WORKER_SECRET secret, a publish, and Jevoy's phone test in a pilot workspace.
+- [ ] Daily Pal Stories next: recorded sound and photography with licence records, business logo in exports, scheduler, credit price, human polish and energy scoring.
 - [x] Correct v2 same-color Pal edits, narrow color grants, and run rollback-only regressions; nothing published.
 - [x] Apply daily Pal story editions and verify rollback-only isolation and unchanged Studio Quest schema; Jevoy handles publishing.
 - [x] Apply the Pal conversation hub migration and verify isolated rollback-only database tests; publishing awaits Jevoy’s review.

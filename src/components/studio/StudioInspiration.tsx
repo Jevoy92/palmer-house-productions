@@ -39,6 +39,7 @@ import {
 } from "@/lib/studio-inspiration";
 import { dailyStories, linkedPosts } from "@/lib/studio-daily-stories";
 import { StudioStories } from "./StudioStories";
+import { StudioFilms } from "./StudioFilms";
 import "./studio-inspiration.css";
 const empty: InspirationSnapshot = { ideas: [], slots: [] };
 const localDate = (d = new Date()) =>
@@ -242,14 +243,18 @@ export function Cover({ idea, wide = false }: { idea: Inspiration; wide?: boolea
 }
 export function StudioStoryStrip() {
   const { snapshot, mutate } = useExperience();
+  // Finished films are a separate delivery. The pitches below stay coaching for the owner.
   return (
-    <StudioStories
-      posts={dailyStories(snapshot)}
-      vote={async (id, vote) => {
-        await mutate({ action: "feedback", id, vote });
-      }}
-      renderPost={(post) => <PostEditor key={post.id} idea={post} />}
-    />
+    <>
+      <StudioFilms />
+      <StudioStories
+        posts={dailyStories(snapshot)}
+        vote={async (id, vote) => {
+          await mutate({ action: "feedback", id, vote });
+        }}
+        renderPost={(post) => <PostEditor key={post.id} idea={post} />}
+      />
+    </>
   );
 }
 function Progress() {

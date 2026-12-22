@@ -2035,6 +2035,235 @@ export type Database = {
           },
         ]
       }
+      studio_film_events: {
+        Row: {
+          created_at: string
+          generation: number
+          id: number
+          kind: string
+          local_date: string
+          pal: string
+          user_id: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          generation: number
+          id?: never
+          kind: string
+          local_date: string
+          pal: string
+          user_id?: string | null
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          generation?: number
+          id?: never
+          kind?: string
+          local_date?: string
+          pal?: string
+          user_id?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_film_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_film_facts: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          body: NonNullable<Json>
+          created_at: string
+          created_by: string | null
+          id: string
+          revoked_at: string | null
+          status: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          body: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          revoked_at?: string | null
+          status?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          body?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          revoked_at?: string | null
+          status?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_film_facts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_film_settings: {
+        Row: {
+          enabled: boolean
+          time_zone: string
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          time_zone?: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          enabled?: boolean
+          time_zone?: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_film_settings_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_film_slots: {
+        Row: {
+          attempts: number
+          block_code: string | null
+          bytes: number | null
+          codes: string[]
+          cover_path: string | null
+          created_at: string
+          created_by: string | null
+          fact_id: string | null
+          fingerprint: string | null
+          generation: number
+          lease_expires_at: string | null
+          lease_token: string | null
+          local_date: string
+          manifest: Json | null
+          pal: string
+          ready_at: string | null
+          render_ms: number | null
+          retry_at: string | null
+          sha256: string | null
+          status: string
+          time_zone: string
+          updated_at: string
+          variety: Json | null
+          verification: Json | null
+          video_path: string | null
+          worker: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          block_code?: string | null
+          bytes?: number | null
+          codes?: string[]
+          cover_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          fact_id?: string | null
+          fingerprint?: string | null
+          generation?: number
+          lease_expires_at?: string | null
+          lease_token?: string | null
+          local_date: string
+          manifest?: Json | null
+          pal: string
+          ready_at?: string | null
+          render_ms?: number | null
+          retry_at?: string | null
+          sha256?: string | null
+          status: string
+          time_zone: string
+          updated_at?: string
+          variety?: Json | null
+          verification?: Json | null
+          video_path?: string | null
+          worker?: string | null
+          workspace_id: string
+        }
+        Update: {
+          attempts?: number
+          block_code?: string | null
+          bytes?: number | null
+          codes?: string[]
+          cover_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          fact_id?: string | null
+          fingerprint?: string | null
+          generation?: number
+          lease_expires_at?: string | null
+          lease_token?: string | null
+          local_date?: string
+          manifest?: Json | null
+          pal?: string
+          ready_at?: string | null
+          render_ms?: number | null
+          retry_at?: string | null
+          sha256?: string | null
+          status?: string
+          time_zone?: string
+          updated_at?: string
+          variety?: Json | null
+          verification?: Json | null
+          video_path?: string | null
+          worker?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_film_slots_workspace_id_fact_id_fkey"
+            columns: ["workspace_id", "fact_id"]
+            isOneToOne: false
+            referencedRelation: "studio_film_facts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "studio_film_slots_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       studio_inspiration_events: {
         Row: {
           created_at: string
@@ -4152,6 +4381,65 @@ export type Database = {
       studio_credit_snapshot: {
         Args: { period_start: string; target_workspace_id: string }
         Returns: Json
+      }
+      studio_film_claim: {
+        Args: { lease_seconds: number; max_active: number; worker_name: string }
+        Returns: Json
+      }
+      studio_film_fail: {
+        Args: {
+          code: string
+          day: string
+          gen: number
+          p: string
+          token: string
+          transient: boolean
+          wid: string
+        }
+        Returns: string
+      }
+      studio_film_plan_day: {
+        Args: {
+          actor: string
+          day: string
+          slots: Json
+          tz: string
+          wid: string
+        }
+        Returns: number
+      }
+      studio_film_promote: {
+        Args: {
+          cover: string
+          day: string
+          digest: string
+          gen: number
+          ms: number
+          p: string
+          print: string
+          report: Json
+          size: number
+          token: string
+          video: string
+          wid: string
+        }
+        Returns: string
+      }
+      studio_film_revoke_fact: {
+        Args: { actor: string; fact: string; wid: string }
+        Returns: Json
+      }
+      studio_film_stage: {
+        Args: {
+          day: string
+          gen: number
+          lease_seconds: number
+          p: string
+          stage: string
+          token: string
+          wid: string
+        }
+        Returns: boolean
       }
       studio_inspiration_action: {
         Args: { action: string; actor: string; payload?: Json; wid: string }

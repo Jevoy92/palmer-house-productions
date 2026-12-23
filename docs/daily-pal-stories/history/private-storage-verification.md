@@ -1,3 +1,20 @@
+# Historical verification — setup retired on 23 December 2026
+
+The following records the earlier local storage test, not current setup instructions.
+The worker, diagnostic API, shared-secret setup and container were removed at the
+owner's request. Do not follow or reintroduce the retired commands below.
+
+Verified in the earlier run: original 13-second 1080×1920 H.264/AAC film (956,134 bytes),
+cover (61,886 bytes), matching private-readback SHA-256 hashes, public-read denial,
+invalid signature 401, wrong run scope 403, duplicate upload 409 and cleanup.
+Metadata after cleanup showed zero enabled workspaces, facts, slots and bucket objects.
+No customer film or external worker deployment was created.
+
+Video SHA-256: `4d4154b8bd9e891ed48e1b16a291e517332cb358615ecd182c7d4eead24040d1`.
+Cover SHA-256: `df7c29a0038dfd868ba7fafbc73ebe6148be57544d757120953eca68996130d9`.
+
+---
+
 # Finite worker/private-storage verification
 
 Nothing in this procedure publishes the website, enables a workspace, creates a

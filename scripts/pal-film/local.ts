@@ -1,6 +1,6 @@
 /**
  * Local proof render: fixture facts -> planner -> validated plan -> render -> verify.
- * Usage: bun workers/pal-film/local.ts <pal|all> <outDir>
+ * Usage: node scripts/pal-film/local.ts <pal|all> <outDir>
  * Writes nothing to any database or storage.
  */
 import { writeFile } from "node:fs/promises";

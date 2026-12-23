@@ -4,10 +4,6 @@ import { StoryContext, checkStoryContext, storyCandidate } from "../src/lib/pal-
 import { planDay, filmContext } from "../src/lib/pal-film/planner.ts";
 import { validateFilm } from "../src/lib/pal-film/validate.ts";
 import { oatFacts, oatBrand, oatWorkspaceId } from "../src/lib/pal-film/fixtures/oat-and-co.ts";
-import { diagnosticAllowed, diagnosticPaths, DiagnosticRequest } from "../src/lib/pal-film/diagnostic.ts";
-import { verifyWorkerSignature } from "../src/lib/pal-film/worker-auth.ts";
-import { createHmac } from "node:crypto";
-import { workerPreflight } from "../workers/pal-film/preflight.ts";
 
 const day = "2026-12-22";
 const other = "99999999-9999-4999-8999-999999999999";
@@ -84,26 +80,4 @@ test("legacy approved fixtures still compile unchanged", () => {
 });
 test("a bare verified label without a trusted context does not bypass evidence checks", () => {
   assert.equal(plan({ facts: [{ ...oatFacts[0], status: "verified" }] }).slots[0].manifest, null);
-});
-test("diagnostic is default off, finite and accepts no arbitrary object path", () => {
-  const run = oatWorkspaceId, now = 100000;
-  assert.equal(diagnosticAllowed(run, undefined, undefined, now), false);
-  assert.equal(diagnosticAllowed(run, run, String(now + 60000), now), true);
-  assert.equal(diagnosticAllowed(run, run, String(now - 1), now), false);
-  assert.equal(diagnosticAllowed(run, run, String(now + 3600000), now), false);
-  assert.equal(diagnosticAllowed(other, run, String(now + 60000), now), false);
-  assert.deepEqual(diagnosticPaths(run), [`_diagnostics/${run}/connection.mp4`, `_diagnostics/${run}/connection.jpg`]);
-  assert.throws(() => diagnosticPaths("../customer"));
-  assert.equal(DiagnosticRequest.safeParse({ action: "diagnostic_upload", runId: run, path: "customer/file" }).success, false);
-});
-test("worker refuses missing, invalid and stale signatures", () => {
-  const key = "isolated-test-key-not-a-deployment-credential", body = '{"action":"claim","worker":"test"}', now = Date.now();
-  const time = String(now), sign = createHmac("sha256", key).update(`${time}.${body}`).digest("hex");
-  assert.equal(verifyWorkerSignature(key, time, sign, body, now), true);
-  assert.equal(verifyWorkerSignature(undefined, time, sign, body, now), false);
-  assert.equal(verifyWorkerSignature(key, time, "bad", body, now), false);
-  assert.equal(verifyWorkerSignature(key, time, sign, body, now + 300001), false);
-});
-test("worker fonts match their recorded hashes and encoders are available", () => {
-  assert.deepEqual(workerPreflight(), { fonts: 5, encoders: 2 });
 });

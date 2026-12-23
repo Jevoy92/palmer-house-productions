@@ -1,11 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
 import { frameAt, platformAssets } from "../src/lib/pal-film/contract.ts";
 import { oatBrand, oatFacts, oatWorkspaceId } from "../src/lib/pal-film/fixtures/oat-and-co.ts";
 import { filmContext, planDay } from "../src/lib/pal-film/planner.ts";
 import { planFingerprint, validateFilm, verificationIssues } from "../src/lib/pal-film/validate.ts";
-import { verifyWorkerSignature } from "../src/lib/pal-film/worker-auth.ts";
 import { filmStatusLabel } from "../src/lib/studio-film.ts";
 
 const day = "2026-06-08";
@@ -226,45 +224,6 @@ test("only a verified export is ever labelled ready", () => {
   ])
     assert.notEqual(filmStatusLabel({ status, code: null }), "Ready to share");
   assert.equal(filmStatusLabel({ status: "ready", code: null }), "Ready to share");
-});
-
-test("worker requests need a current signature made with the shared secret", () => {
-  const secret = "s".repeat(40);
-  const body = '{"action":"claim","worker":"w"}';
-  const now = 1_800_000_000_000;
-  const sign = (key, time, text) =>
-    createHmac("sha256", key).update(`${time}.${text}`).digest("hex");
-  assert.equal(
-    verifyWorkerSignature(secret, String(now), sign(secret, now, body), body, now),
-    true,
-  );
-  assert.equal(
-    verifyWorkerSignature(secret, String(now), sign("x".repeat(40), now, body), body, now),
-    false,
-  );
-  assert.equal(
-    verifyWorkerSignature(secret, String(now), sign(secret, now, body), body + " ", now),
-    false,
-  );
-  assert.equal(
-    verifyWorkerSignature(
-      secret,
-      String(now - 600_000),
-      sign(secret, now - 600_000, body),
-      body,
-      now,
-    ),
-    false,
-  );
-  assert.equal(
-    verifyWorkerSignature(undefined, String(now), sign(secret, now, body), body, now),
-    false,
-  );
-  assert.equal(
-    verifyWorkerSignature("short", String(now), sign("short", now, body), body, now),
-    false,
-  );
-  assert.equal(verifyWorkerSignature(secret, String(now), "", body, now), false);
 });
 
 test("the platform library records a licence for every dependency", () => {

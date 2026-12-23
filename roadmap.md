@@ -1,10 +1,11 @@
 # Roadmap
 
 ## In progress
-- [ ] Daily Pal Stories: replace compulsory fact preapproval with sourced multi-detail story context; preserve legacy inputs and keep live research disabled.
-- [ ] Daily Pal Stories: finite local worker/private-storage diagnostic, no workspace activation or publication; remove diagnostic files afterward.
-- [x] Daily Pal Stories: finished-film path built behind a workspace flag (plan, render worker, verification, private storage, player, share). Flag is off everywhere.
-- [ ] Daily Pal Stories activation. Waiting on: a host for the render worker, the STUDIO_FILM_WORKER_SECRET secret, a publish, and Jevoy's phone test in a pilot workspace.
+- [x] Daily Pal Stories: sourced multi-detail context supports planning without compulsory fact preapproval; legacy inputs preserved. Live research stays disabled.
+- [x] Daily Pal Stories: private diagnostic upload/readback verified and cleaned up; no workspace enabled. Diagnostic setup retired.
+- [x] Removed the dedicated film worker and hosting/secret setup; private playback, access checks and local renderer tests preserved.
+- [ ] Daily Pal Stories automatic export: waiting on a supported app-owned replacement and explicit approval for any service costs. No owner-managed worker.
+- [ ] Daily Pal Stories live research/drafting: waiting on a trusted source-ingestion adapter and authorized spending controls.
 - [ ] Daily Pal Stories next: recorded sound and photography with licence records, business logo in exports, scheduler, credit price, human polish and energy scoring.
 - [x] Correct v2 same-color Pal edits, narrow color grants, and run rollback-only regressions; nothing published.
 - [x] Apply daily Pal story editions and verify rollback-only isolation and unchanged Studio Quest schema; Jevoy handles publishing.

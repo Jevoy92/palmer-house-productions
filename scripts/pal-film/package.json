@@ -1,5 +1,5 @@
 {
-  "name": "pal-film-worker",
+  "name": "pal-film-test-renderer",
   "private": true,
   "type": "module",
   "dependencies": {

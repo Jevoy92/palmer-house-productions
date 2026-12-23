@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * Daily Pal Stories: the immutable film plan ("manifest") shared by the Studio
- * server and the render worker. A plan is never a Story. Only a verified,
+ * server and internal export tests. A plan is never a Story. Only a verified,
  * playable export promoted by the server counts as delivery.
  * Brief: docs/daily-pal-stories/brief.md
  */
@@ -33,7 +33,6 @@ export const filmStatuses = [
   "insufficient_material",
 ] as const;
 export type FilmStatus = (typeof filmStatuses)[number];
-export const filmWorkerStages = ["resolving", "timing", "rendering", "verifying"] as const;
 
 /** Original flat illustrations drawn by the renderer. No remote images. */
 export const filmGlyphs = [
@@ -276,7 +275,7 @@ export function platformAssets(): Record<string, FilmAssetRecord> {
       workspaceId: null,
       kind: "font",
       license: "SIL Open Font License 1.1",
-      creator: "See workers/pal-film/assets/LICENSES.md",
+      creator: "See scripts/pal-film/assets/LICENSES.md",
       status: "cleared",
     };
   return records;

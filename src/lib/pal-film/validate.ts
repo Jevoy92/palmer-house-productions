@@ -45,7 +45,7 @@ export function sceneGlyphs(value: unknown, out: string[] = []): string[] {
 
 /**
  * Structural, rights and truth checks run before a plan is queued and again
- * by the worker before rendering. Returns specific repair codes for the planner.
+ * by internal export tests before rendering. Returns specific repair codes for the planner.
  */
 export function validateFilm(input: unknown, context: FilmContext) {
   const issues: FilmIssue[] = [];
@@ -200,7 +200,7 @@ export async function filmFingerprint(film: unknown, dependencies: Record<string
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** What the worker measured on the encoded file. The server re-checks every field. */
+/** Measurements of the encoded file. Every required field is checked before delivery. */
 export type FilmVerification = {
   rendererVersion: string;
   video: {
@@ -266,7 +266,7 @@ export function verificationIssues(report: FilmVerification, film: FilmPlan) {
   return codes;
 }
 
-/** The fingerprint both the server and the worker compute for a validated plan. */
+/** Stable fingerprint for a validated plan and its pinned dependencies. */
 export function planFingerprint(film: FilmPlan) {
   return filmFingerprint(film, {
     renderer: film.render.rendererVersion,

@@ -243,7 +243,7 @@ export async function renderFilm(input: unknown, options: RenderOptions) {
   const video = info.streams.find((stream) => stream.codec_type === "video");
   const sound = info.streams.find((stream) => stream.codec_type === "audio");
   if (!video || !sound) throw new FilmError("unplayable_file", "A stream is missing.");
-  // A truncated encode is a worker fault: retry the same plan rather than block it.
+  // A truncated encode is an export fault, not a verified file.
   if (Number(video.nb_read_frames) !== totalFrames)
     throw new FilmError(
       "wrong_frame_count",

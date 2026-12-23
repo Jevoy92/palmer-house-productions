@@ -1,71 +1,59 @@
 # Daily Pal Stories: implementation notes
 
-`brief.md` is the complete creative and engineering specification (final edition, received
-22 December 2026). `clara.example.json` is its planning example and `Kareem-sources.md` lists
-the reference film's sources. The illustrated PDF, the Word copy and the four reference MP4s
-are kept in the project's uploaded files only. They are references: they are not in this
-repository, are not served by the app and are never used as output.
+`brief.md` preserves the original creative/engineering specification received 22 December
+2026. `clara.example.json` and `Kareem-sources.md` remain private reference documentation.
+The illustrated PDF, Word copy and four reference films remain in uploaded files only,
+are not served by the app and are never daily output.
 
-The owner's newer direction is recorded in `2026-12-22-clarification.md`: no compulsory
-advance fact preapproval or single-detail limit. `worker-verification.md` documents the
-finite no-publish connection test and its boundaries.
+The newer owner directions are in `2026-12-22-clarification.md` and
+`2026-12-23-worker-removal.md`. There is no dedicated worker, hosting requirement,
+shared worker secret or worker/diagnostic API.
 
-## What exists today
+## Current implementation
 
-| Brief stage | Where | Notes |
+| Stage | Where | Status |
 |---|---|---|
-| Legacy inventory / story context | `studio_film_facts`, `story-context.ts` | Legacy approved facts plus trusted version-2 multi-detail context. No live ingestion adapter yet. |
-| Daily planning | `src/lib/pal-film/planner.ts` | Open slots coordinated from supported contexts or legacy inputs and 45 days of history. No AI call, no credits. |
-| Direction profiles | `src/lib/pal-film/profiles.ts` | Eight versioned directors. Version pinned per film. |
-| Film plan | `src/lib/pal-film/contract.ts`, `validate.ts` | Versioned manifest, component and sound registry, repair codes, fingerprint. |
-| Queue and lifecycle | `drizzle/migrations/0018_daily_pal_films.sql` | One slot per workspace, local date and Pal. Leases, bounded retries, atomic promote. |
-| Render worker | `workers/pal-film/` | SVG scenes drawn with resvg, original score, ffmpeg encode, verification of the encoded file. |
-| Studio server | `src/lib/studio-film.server.ts` | `/api/studio/films` for members, signed `/api/public/studio-film-worker` for the worker. |
-| Owner experience | `src/components/studio/StudioFilms.tsx` | Above the existing Pal pitches. Play, Share video, Download MP4, Copy caption, feedback, evidence. |
+| Story context | `src/lib/pal-film/story-context.ts` | Multi-detail sourced context with separate claims, creative lines and media permissions; no live ingestion adapter. |
+| Planning | `src/lib/pal-film/planner.ts` | Coordinated eight-Pal planning and 45-day variety history, tested offline; legacy approved inputs preserved. |
+| Direction profiles | `src/lib/pal-film/profiles.ts` | Eight versioned illustrated/kinetic directions. |
+| Manifest and verification | `src/lib/pal-film/contract.ts`, `validate.ts` | Schema, timeline, rights, evidence, fingerprint and actual-file quality checks. |
+| Local render tests | `scripts/pal-film/` | Original illustrations/sound, resvg and ffmpeg; internal test library, not an app-owned background service. |
+| Private member playback | `src/lib/studio-film.server.ts` | Membership-checked `/api/studio/films`, private signed file access, sharing, downloads and evidence. |
+| Preserved database lifecycle | `drizzle/migrations/0018_daily_pal_films.sql` | History and access rules unchanged; app does not create new jobs. |
 
-The existing pitches (`pal-story.ts`, `studio-inspiration.server.ts`, `StudioStories.tsx`) are
-unchanged and remain coaching for the owner. They never appear as film deliveries.
+The existing Pal pitches remain coaching for the owner, separate from finished films.
+The existing player/share controls remain intact for private ready films.
 
-## Rules the code enforces
+## Safety and availability
 
-- A film is `ready` only through `studio_film_promote`, and the table refuses a `ready` row
-  without a verified file inside that workspace's folder.
-- Legacy approved lines and trusted sourced story drafts compile to the same versioned manifest;
-  factual lines map to evidence and creative language is separately labelled. No live drafting yet.
-- No presenters, no recordings, no third-party footage. Original drawings, OFL type and an
-  original synthesised score (`workers/pal-film/assets/LICENSES.md`).
-- Films, covers and evidence live in the private `studio-films` bucket with no client policies.
-  Members receive 30-minute addresses only after their membership is checked.
-- Reading the feed, planning and retries never touch the credit ledger. No film debits credits yet.
-- Rollout is per workspace (`studio_film_settings.enabled`, off by default) plus a deployment-wide
-  stop (`STUDIO_DAILY_FILMS=off`). Turning it off stops new jobs and keeps finished films.
+- New automatic film export is not connected. Opening Studio never queues a job for a
+  removed export path, and enabling a new film workspace is refused. Disabling remains
+  available. Existing flags/data are not changed by the removal.
+- The app never labels a plan, failed export or mock as a finished film. Stored ready
+  films remain private and readable to authorized members under existing feed rules.
+- There is no live AI, research, external export service, new charge or automatic posting.
+- Legacy approved inputs remain valid, but preapproval and exactly one detail are not
+  requirements of the new sourced-story planning contract.
+- Local renderer tests do not imply automatic daily delivery is implemented.
 
-## Running it
+## Internal tests
 
+```text
+node scripts/pal-film/local.ts clara /tmp/pal-film
+node scripts/pal-film/local.ts all /tmp/pal-film-all
+bun run test
 ```
-node workers/pal-film/local.ts clara /tmp/pal-film      # fixture facts -> verified MP4, no database
-node workers/pal-film/local.ts all /tmp/pal-film-all    # the same fact through all eight directors
-node --test scripts/pal-film-*.test.mjs                 # plan, planner, share and real render tests
-```
-`scripts/studio-films.integration.sql` is the rollback-only database test.
 
-## Activation, in order
+These use original fixture material, do not upload reference films and do not modify
+customer data. Historical private-storage test evidence is preserved under `history/`;
+its removed setup is not a current deployment guide.
 
-1. Add a `STUDIO_FILM_WORKER_SECRET` of at least 32 characters to the project's secrets.
-2. Host the worker (`workers/pal-film/Dockerfile`) with the same secret and
-   `STUDIO_FILM_API=https://<site>/api/public/studio-film-worker`. It needs Node 24 and ffmpeg.
-3. Publish the site so the two new routes exist on the live address.
-4. As a Palmer House operator, open Studio in a pilot workspace and choose
-   "Turn on for this workspace" only after separate approval. Legacy facts remain optional;
-   autonomous research requires the trusted ingestion adapter, which is not active yet.
-5. Watch a first film end to end on a phone: play, share sheet, download, withdraw the fact.
+## Remaining work, not activated
 
-## Not built yet
+A supported app-owned automatic export path, live research/drafting and a trusted
+context-ingestion adapter remain to be connected and verified. Any paid provider or
+external sharing of private material needs explicit authorization. No replacement
+provider, workspace activation or website publication was included in worker removal.
 
-- Recorded sound, photography and workspace uploads as film material (needs licence records first).
-- The business logo in the export; films are signed with the business name in type.
-- A live research/AI director and trusted context-ingestion adapter. Offline context and
-  multi-detail planning are implemented, but online retrieval/drafting are not active.
-- A scheduler. Today the plan is created when a member of an enabled workspace opens Studio.
-- A credit price for films and its entry in the existing ledger.
-- Narration, timed captions and human scoring of the two creative gates.
+Photography/recorded sound, logo export, narration, human polish/energy scoring,
+scheduling and a price in the existing ledger remain separate unfinished work.
